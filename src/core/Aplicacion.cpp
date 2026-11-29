@@ -21,7 +21,10 @@ Aplicacion::~Aplicacion() {
 }
 
 void Aplicacion::iniciarVentana() {
-    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+    #ifdef __Linux__
+        glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+    #endif
+    
     if (!glfwInit()) throw std::runtime_error("No se pudo iniciar GLFW");
 
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
