@@ -1,0 +1,3 @@
+C:/Users/Usuario/Desktop/INFO_UNT/CICLO_IV/Computacion_Grafica/PROYECTOS_CG/ProyectoU3/biuld/CMakeFiles/gemelo.dir
+C:/Users/Usuario/Desktop/INFO_UNT/CICLO_IV/Computacion_Grafica/PROYECTOS_CG/ProyectoU3/biuld/CMakeFiles/edit_cache.dir
+C:/Users/Usuario/Desktop/INFO_UNT/CICLO_IV/Computacion_Grafica/PROYECTOS_CG/ProyectoU3/biuld/CMakeFiles/rebuild_cache.dir
