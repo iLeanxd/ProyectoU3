@@ -13,6 +13,7 @@ Aplicacion::Aplicacion(int ancho, int alto, const std::string& titulo)
 
 Aplicacion::~Aplicacion() {
     // Los recursos GL se liberan ANTES de destruir el contexto
+    edificio_.reset();
     suelo_.reset();
     shader_.reset();
     camara_.reset();
@@ -21,11 +22,10 @@ Aplicacion::~Aplicacion() {
 }
 
 void Aplicacion::iniciarVentana() {
-    #ifdef __linux__
-        glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
-    #endif
+#ifdef __linux__
+    glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+#endif
 
-    
     if (!glfwInit()) throw std::runtime_error("No se pudo iniciar GLFW");
 
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -41,7 +41,8 @@ void Aplicacion::iniciarVentana() {
     glewExperimental = GL_TRUE;
     GLenum err = glewInit();
     if (err != GLEW_OK)
-        throw std::runtime_error(std::string("No se pudo iniciar GLEW: ") + reinterpret_cast<const char*>(glewGetErrorString(err)));
+        throw std::runtime_error(std::string("No se pudo iniciar GLEW: ") +
+                                 reinterpret_cast<const char*>(glewGetErrorString(err)));
     glGetError();
 
     glEnable(GL_DEPTH_TEST);
@@ -49,9 +50,10 @@ void Aplicacion::iniciarVentana() {
 }
 
 void Aplicacion::crearEscena() {
-    shader_ = std::make_unique<Shader>("Shaders/basicos/phong.vert", "Shaders/basicos/phong.frag");
-    camara_ = std::make_unique<CamaraLibre>();       // cámara inicial
-    suelo_  = std::make_unique<Suelo>(40.0f, 40.0f); // 40 x 40 m
+    shader_   = std::make_unique<Shader>("Shaders/basicos/phong.vert", "Shaders/basicos/phong.frag");
+    camara_   = std::make_unique<CamaraLibre>();       // cámara inicial
+    suelo_    = std::make_unique<Suelo>(60.0f, 60.0f); // 60 x 60 m: el edificio mide unos 52 m de largo
+    edificio_ = std::make_unique<Edificio>();
 }
 
 void Aplicacion::ejecutar() {
@@ -92,12 +94,19 @@ void Aplicacion::dibujar(double /*alpha*/) {
     glClearColor(0.53f, 0.70f, 0.88f, 1.0f);         // cielo
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    shader_->usar();
-    shader_->setMat4("uVista", camara_->matrizVista());
-    shader_->setMat4("uProyeccion", camara_->matrizProyeccion(float(w) / float(h)));
-    shader_->setVec3("uPosCamara", camara_->posicion());
-    shader_->setVec3("uDirLuz", glm::normalize(glm::vec3(-0.4f, -1.0f, -0.3f)));
-    shader_->setVec3("uColorLuz", glm::vec3(1.0f));
+    const glm::mat4 vista      = camara_->matrizVista();
+    const glm::mat4 proyeccion = camara_->matrizProyeccion(float(w) / float(h));
+    const glm::vec3 dirLuz     = glm::normalize(glm::vec3(-0.4f, -1.0f, -0.3f));
+    const glm::vec3 colorLuz(1.0f);
 
+    shader_->usar();
+    shader_->setMat4("uVista", vista);
+    shader_->setMat4("uProyeccion", proyeccion);
+    shader_->setVec3("uPosCamara", camara_->posicion());
+    shader_->setVec3("uDirLuz", dirLuz);
+    shader_->setVec3("uColorLuz", colorLuz);
     suelo_->dibujar(*shader_);
+
+    // El edificio activa su propio programa, por eso va después del suelo
+    edificio_->dibujar(vista, proyeccion, camara_->posicion(), dirLuz, colorLuz);
 }
