@@ -1,13 +1,17 @@
-#pragma once
-#include <GL/glew.h>      // siempre ANTES de GLFW
-#include <GLFW/glfw3.h>
-#include <memory>
-#include <string>
-#include <memory>
-#include "render/Shader.h"
-#include "camaras/Camara.h"
-#include "objetos/Suelo.h"
-#include "../objetos/Edificio.h"
+    #pragma once
+    #include <GL/glew.h>      // siempre ANTES de GLFW
+    #include <GLFW/glfw3.h>
+    #include <memory>
+    #include <string>
+    #include <memory>
+    #include "render/Shader.h"
+    #include "camaras/Camara.h"
+    #include "objetos/Suelo.h"
+    #include "../objetos/Edificio.h"
+    #include "camaras/Seguimiento.h"
+    #include "render/CargadorModelo.h"
+
+// en private:
 
 
 class Aplicacion {
@@ -30,6 +34,10 @@ private:
     std::unique_ptr<Camara> camara_;
     std::unique_ptr<Suelo>  suelo_;
     std::unique_ptr<Edificio> edificio_;
+
+    std::vector<SubMallaCargada> modeloChica_;
+    Personaje chica_;
+    int camaraActiva_ = 1;   // 1 = libre, 2 = chica
 
     static constexpr double SIM_DT = 1.0 / 60.0;
 };

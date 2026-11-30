@@ -25,19 +25,15 @@ add_executable(gemelo
 target_include_directories(gemelo PRIVATE src)
 target_link_libraries(gemelo PRIVATE GLEW::GLEW glfw OpenGL::GL glm::glm assimp::assimp)
 
-# Copiar recursos a la carpeta de compilación (build/) tras compilar
-add_custom_command(TARGET gemelo POST_BUILD
+# Copiar recursos a build/ en cada compilación
+add_custom_target(recursos ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_SOURCE_DIR}/Shaders"
-        "$<TARGET_FILE_DIR:gemelo>/Shaders"
+        "${CMAKE_SOURCE_DIR}/Shaders" "${CMAKE_BINARY_DIR}/Shaders"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_SOURCE_DIR}/Texturas"
-        "$<TARGET_FILE_DIR:gemelo>/Texturas"
+        "${CMAKE_SOURCE_DIR}/Texturas" "${CMAKE_BINARY_DIR}/Texturas"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_SOURCE_DIR}/Objetos"
-        "$<TARGET_FILE_DIR:gemelo>/Objetos"
+        "${CMAKE_SOURCE_DIR}/Objetos" "${CMAKE_BINARY_DIR}/Objetos"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_SOURCE_DIR}/config"
-        "$<TARGET_FILE_DIR:gemelo>/config"
-    COMMENT "Copiando recursos al directorio del ejecutable..."
+        "${CMAKE_SOURCE_DIR}/config" "${CMAKE_BINARY_DIR}/config"
+    COMMENT "Copiando recursos a la carpeta de compilación..."
 )

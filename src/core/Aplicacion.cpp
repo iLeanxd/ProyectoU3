@@ -17,6 +17,7 @@ Aplicacion::~Aplicacion() {
     suelo_.reset();
     shader_.reset();
     camara_.reset();
+    modeloChica_.clear();
     if (ventana_) glfwDestroyWindow(ventana_);
     glfwTerminate();
 }
@@ -54,6 +55,10 @@ void Aplicacion::crearEscena() {
     camara_   = std::make_unique<CamaraLibre>();       // cámara inicial
     suelo_    = std::make_unique<Suelo>(60.0f, 60.0f); // 60 x 60 m: el edificio mide unos 52 m de largo
     edificio_ = std::make_unique<Edificio>();
+    modeloChica_ = CargadorModelo::cargar("Objetos/movibles/chica.glb");
+
+    chica_.posicion = glm::vec3(0.0f, 0.0f, 8.0f);
+    chica_.giro     = 3.14159265f;   // mira a -Z
 }
 
 void Aplicacion::ejecutar() {
@@ -71,7 +76,11 @@ void Aplicacion::ejecutar() {
         if (glfwGetKey(ventana_, GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(ventana_, GLFW_TRUE);
 
-        camara_->actualizar(ventana_, dtFrame);      // la cámara va a frecuencia de render
+        if (glfwGetKey(ventana_, GLFW_KEY_1) == GLFW_PRESS) camaraActiva_ = 1;
+        if (glfwGetKey(ventana_, GLFW_KEY_2) == GLFW_PRESS) camaraActiva_ = 2;
+
+        if (camaraActiva_ == 1)
+            camara_->actualizar(ventana_, dtFrame);  // la libre va a frecuencia de render
 
         while (acumulador >= SIM_DT) {
             actualizarSimulacion(SIM_DT);
@@ -84,6 +93,8 @@ void Aplicacion::ejecutar() {
 }
 
 void Aplicacion::actualizarSimulacion(double dt) {
+    if (camaraActiva_ == 2)
+        chica_.actualizar(ventana_, static_cast<float>(dt));
     suelo_->actualizar(dt);
 }
 
@@ -94,7 +105,15 @@ void Aplicacion::dibujar(double /*alpha*/) {
     glClearColor(0.53f, 0.70f, 0.88f, 1.0f);         // cielo
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-    const glm::mat4 vista      = camara_->matrizVista();
+    glm::mat4 vista     = camara_->matrizVista();
+    glm::vec3 posCamara = camara_->posicion();
+
+    if (camaraActiva_ == 2) {
+        vista = vistaSeguimiento(chica_);
+        // posición de la cámara en el mundo, sacada de la inversa de V
+        posCamara = glm::vec3(glm::inverse(vista)[3]);
+    }
+
     const glm::mat4 proyeccion = camara_->matrizProyeccion(float(w) / float(h));
     const glm::vec3 dirLuz     = glm::normalize(glm::vec3(-0.4f, -1.0f, -0.3f));
     const glm::vec3 colorLuz(1.0f);
@@ -102,11 +121,25 @@ void Aplicacion::dibujar(double /*alpha*/) {
     shader_->usar();
     shader_->setMat4("uVista", vista);
     shader_->setMat4("uProyeccion", proyeccion);
-    shader_->setVec3("uPosCamara", camara_->posicion());
+    shader_->setVec3("uPosCamara", posCamara);  
     shader_->setVec3("uDirLuz", dirLuz);
     shader_->setVec3("uColorLuz", colorLuz);
     suelo_->dibujar(*shader_);
+    
+    shader_->setMat4("uModelo", chica_.modelo());
+    shader_->setBool("uCuadricula", false);
+    shader_->setInt("uTextura", 0);
+    glActiveTexture(GL_TEXTURE0);
+
+    for (const SubMallaCargada& parte : modeloChica_) {
+        const auto& textura = parte.material.textura;
+        shader_->setBool("uUsaTextura", textura != nullptr);
+        shader_->setVec3("uColor", parte.material.color);
+        glBindTexture(GL_TEXTURE_2D, textura ? textura->id : 0);
+        parte.malla->dibujar();
+    }
+    shader_->setBool("uUsaTextura", false);
 
     // El edificio activa su propio programa, por eso va después del suelo
-    edificio_->dibujar(vista, proyeccion, camara_->posicion(), dirLuz, colorLuz);
+    edificio_->dibujar(vista, proyeccion, posCamara, dirLuz, colorLuz);       
 }

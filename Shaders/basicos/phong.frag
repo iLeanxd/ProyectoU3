@@ -15,7 +15,10 @@ uniform vec3  uColorLuz;
 out vec4 fragColor;
 
 void main() {
-    vec3 base = uUsaTextura ? texture(uTextura, vUV).rgb : uColor;
+    vec4 muestra = uUsaTextura ? texture(uTextura, vUV) : vec4(uColor, 1.0);
+    if (muestra.a < 0.5) discard;
+    vec3 base = muestra.rgb;
+    
     if (uCuadricula) {
         float c = mod(floor(vPosMundo.x) + floor(vPosMundo.z), 2.0);
         base *= mix(0.65, 1.0, c);

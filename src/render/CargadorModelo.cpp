@@ -1,11 +1,17 @@
 #include "CargadorModelo.h"
 #include <iostream>
+#include <map>
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
 #include <glm/gtc/matrix_inverse.hpp>
+#define STB_IMAGE_STATIC            // evita choques si ya usas stb en otro archivo
+#define STB_IMAGE_IMPLEMENTATION
+#include <stb/stb_image.h>
 
 namespace {
+
+using CacheTexturas = std::map<std::string, std::shared_ptr<Textura>>;
 
 glm::mat4 convertirMatriz(const aiMatrix4x4& m) {
     glm::mat4 res;
@@ -14,6 +20,58 @@ glm::mat4 convertirMatriz(const aiMatrix4x4& m) {
     res[0][2] = m.c1; res[1][2] = m.c2; res[2][2] = m.c3; res[3][2] = m.c4;
     res[0][3] = m.d1; res[1][3] = m.d2; res[2][3] = m.d3; res[3][3] = m.d4;
     return res;
+}
+
+// Carga una textura incrustada en el .glb o un archivo junto al modelo
+std::shared_ptr<Textura> cargarTextura(const aiScene* escena, const std::string& nombre,
+                                       const std::string& carpeta) {
+    int w = 0, h = 0, canales = 0;
+    unsigned char* px = nullptr;
+
+    if (const aiTexture* t = escena->GetEmbeddedTexture(nombre.c_str())) {
+        if (t->mHeight == 0)   // PNG o JPG comprimido
+            px = stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(t->pcData),
+                                       static_cast<int>(t->mWidth), &w, &h, &canales, 4);
+    } else {
+        px = stbi_load((carpeta + nombre).c_str(), &w, &h, &canales, 4);
+    }
+
+    if (!px) {
+        std::cerr << "[Textura] No se pudo cargar: " << nombre << '\n';
+        return nullptr;
+    }
+
+    auto textura = std::make_shared<Textura>();
+    glGenTextures(1, &textura->id);
+    glBindTexture(GL_TEXTURE_2D, textura->id);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    stbi_image_free(px);
+    return textura;
+}
+
+MaterialCargado procesarMaterial(const aiScene* escena, unsigned indice,
+                                 const std::string& carpeta, CacheTexturas& cache) {
+    MaterialCargado mat;
+    const aiMaterial* am = escena->mMaterials[indice];
+
+    aiColor4D c;
+    if (aiGetMaterialColor(am, AI_MATKEY_COLOR_DIFFUSE, &c) == AI_SUCCESS)
+        mat.color = glm::pow(glm::vec3(c.r, c.g, c.b), glm::vec3(1.0f / 2.2f));
+
+    aiString nombre;
+    if (am->GetTexture(aiTextureType_BASE_COLOR, 0, &nombre) == AI_SUCCESS ||
+        am->GetTexture(aiTextureType_DIFFUSE, 0, &nombre) == AI_SUCCESS) {
+        const std::string clave = nombre.C_Str();
+        auto it = cache.find(clave);
+        if (it == cache.end())
+            it = cache.emplace(clave, cargarTextura(escena, clave, carpeta)).first;
+        mat.textura = it->second;
+    }
+    return mat;
 }
 
 std::shared_ptr<Malla> procesarMalla(aiMesh* mesh, const glm::mat4& transformacion) {
@@ -47,7 +105,8 @@ std::shared_ptr<Malla> procesarMalla(aiMesh* mesh, const glm::mat4& transformaci
 
     for (unsigned i = 0; i < mesh->mNumFaces; ++i) {
         const aiFace& cara = mesh->mFaces[i];
-        for (unsigned j = 0; j < cara.mNumIndices; ++j) {
+        if (cara.mNumIndices != 3) continue;   // ignora líneas y puntos
+        for (unsigned j = 0; j < 3; ++j) {
             indices.push_back(cara.mIndices[j]);
         }
     }
@@ -56,17 +115,19 @@ std::shared_ptr<Malla> procesarMalla(aiMesh* mesh, const glm::mat4& transformaci
 }
 
 void procesarNodo(aiNode* nodo, const aiScene* escena, const glm::mat4& transformPadre,
+                  const std::string& carpeta, CacheTexturas& cache,
                   std::vector<SubMallaCargada>& salida) {
     glm::mat4 transformActual = transformPadre * convertirMatriz(nodo->mTransformation);
 
     for (unsigned i = 0; i < nodo->mNumMeshes; ++i) {
         aiMesh* mesh = escena->mMeshes[nodo->mMeshes[i]];
         std::string nombreMalla = mesh->mName.length > 0 ? mesh->mName.C_Str() : nodo->mName.C_Str();
-        salida.push_back({nombreMalla, procesarMalla(mesh, transformActual)});
+        salida.push_back({nombreMalla, procesarMalla(mesh, transformActual),
+                          procesarMaterial(escena, mesh->mMaterialIndex, carpeta, cache)});
     }
 
     for (unsigned i = 0; i < nodo->mNumChildren; ++i) {
-        procesarNodo(nodo->mChildren[i], escena, transformActual, salida);
+        procesarNodo(nodo->mChildren[i], escena, transformActual, carpeta, cache, salida);
     }
 }
 
@@ -88,7 +149,13 @@ std::vector<SubMallaCargada> CargadorModelo::cargar(const std::string& rutaArchi
         return resultado;
     }
 
-    procesarNodo(escena->mRootNode, escena, glm::mat4(1.0f), resultado);
+    // carpeta del modelo (con la barra final), para texturas externas
+    const auto barra = rutaArchivo.find_last_of('/');
+    const std::string carpeta =
+        barra == std::string::npos ? "" : rutaArchivo.substr(0, barra + 1);
+    CacheTexturas cache;
+
+    procesarNodo(escena->mRootNode, escena, glm::mat4(1.0f), carpeta, cache, resultado);
     std::cout << "[Assimp] Modelo cargado: " << rutaArchivo
               << " (" << resultado.size() << " submallas)\n";
     return resultado;
