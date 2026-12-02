@@ -1,3 +1,31 @@
+#ifdef _WIN32
+#include "ReconocedorVoz.h"
+
+ReconocedorVoz::ReconocedorVoz() = default;
+ReconocedorVoz::~ReconocedorVoz() { detener(); }
+bool ReconocedorVoz::iniciar() {
+    backendNombre_ = "No disponible en Windows";
+    disponible_ = false;
+    return false;
+}
+void ReconocedorVoz::detener() {
+    salir_ = true;
+    disponible_ = false;
+    grabando_ = false;
+}
+void ReconocedorVoz::procesarAudio(const float*, size_t) {}
+bool ReconocedorVoz::tomarTexto(std::string&) { return false; }
+void ReconocedorVoz::detectarBackend() {}
+void ReconocedorVoz::bucleTranscripcion() {}
+std::string ReconocedorVoz::transcribir(const std::vector<float>&) const { return ""; }
+std::string ReconocedorVoz::transcribirCurl(const std::vector<uint8_t>&, const std::string&, const std::string&, const std::string&) const { return ""; }
+std::string ReconocedorVoz::transcribirLocal(const std::vector<uint8_t>&) const { return ""; }
+bool ReconocedorVoz::iniciarWorkerVosk() { return false; }
+void ReconocedorVoz::cerrarWorkerVosk() {}
+std::string ReconocedorVoz::transcribirVosk(const std::vector<float>&) { return ""; }
+std::vector<uint8_t> ReconocedorVoz::codificarWav(const std::vector<float>&) { return {}; }
+
+#else
 #include "ReconocedorVoz.h"
 #include "../ia/JsonLLM.h"
 
@@ -538,3 +566,4 @@ std::string ReconocedorVoz::transcribirLocal(const std::vector<uint8_t>& wav) co
     fs::remove(rutaWav, ec);
     return texto;
 }
+#endif
