@@ -67,6 +67,10 @@ public:
     float alturaVentana = 2.7f;      // borde superior de la ventana
     int   pupitresFilas = 6;
     int   pupitresColumnas = 6;
+    float zonaSeguraDist = 10.f;     // la zona segura (punto de reunión en sismo) queda afuera,
+                                     // a esta distancia frente a la puerta principal
+
+    glm::vec3 zonaSegura() const { return glm::vec3(0.f, 0.f, -zonaSeguraDist); }
 
     // Lee las líneas "medida <clave> <valor>"; si el archivo no existe usa lo provisional.
     static PlanoEdificio desdeArchivo(const std::string& ruta);

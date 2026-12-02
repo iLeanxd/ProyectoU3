@@ -231,7 +231,9 @@ std::vector<SubMallaCargada> CargadorModelo::cargar(const std::string& rutaArchi
 }
 
 std::vector<SubMallaCargada> CargadorModelo::cargarAnimado(const std::string& rutaArchivo,
-                                                             Animador& animadorOut) {
+                                                             Animador& animadorOut,
+                                                             glm::vec3* aabbMin,
+                                                             glm::vec3* aabbMax) {
     std::vector<SubMallaCargada> resultado;
     Assimp::Importer importer;
 
@@ -273,6 +275,8 @@ std::vector<SubMallaCargada> CargadorModelo::cargarAnimado(const std::string& ru
 
     recorrer(recorrer, escena->mRootNode, glm::mat4(1.0f));
     animadorOut.cargarDesdeEscena(escena, mapaHuesos, contadorHuesos);
+    if (aabbMin) *aabbMin = minBounds;
+    if (aabbMax) *aabbMax = maxBounds;
     std::cout << "[Assimp] Modelo animado cargado: " << rutaArchivo
               << " (" << resultado.size() << " submallas, " << contadorHuesos << " huesos)"
               << " | min=(" << minBounds.x << ", " << minBounds.y << ", " << minBounds.z << ")"

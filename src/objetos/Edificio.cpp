@@ -104,6 +104,8 @@ void Edificio::crearPartes() {
     const glm::vec3 gris(0.78f, 0.78f, 0.76f);
     pPisoPasillo_ = nuevaParte("piso_pasillo", "Texturas/pisos/terrazo.jpg", gris, 1.0f);
     pPisoAula_ = nuevaParte("piso_aula", "Texturas/pisos/piso_aula.jpg", {0.55f, 0.55f, 0.55f}, 1.0f);
+    pPisoExterior_ = nuevaParte("piso_exterior", "Texturas/pisos/exterior.jpg",
+                                {0.42f, 0.48f, 0.38f}, 2.0f);
     pTecho_ = nuevaParte("techo", "Texturas/techos/concreto.jpg", {0.70f, 0.70f, 0.70f}, 2.0f);
     pAlta_ = nuevaParte("pared_alta", "Texturas/paredes/pared_alta.jpg", {0.92f, 0.89f, 0.78f}, 2.0f);
     pBaja_ = nuevaParte("pared_baja", "Texturas/paredes/pared_baja.jpg", {0.76f, 0.72f, 0.58f}, 2.0f);
@@ -330,14 +332,21 @@ void Edificio::construirGeometria() {
     const float xe = xo + t;                  // cara exterior
     const float dP = P.anchoPuertaPrincipal * 0.5f;
     const float dE = P.anchoSalidaEmergencia * 0.5f;
-    const float py = 0.01f;  // el piso sobresale 1 cm para no competir con el Suelo del escenario
+    const float py = 0.0f;
     const std::vector<Abertura> sinHuecos;
 
-    // Pisos y techo
+    // Un solo piso interior (pasillo + aulas). El perímetro de afuera va en otra parte,
+    // fuera de la huella, para no apilar un segundo suelo encima.
     caja(*pPisoPasillo_, {-xi, -0.2f, -t}, {xi, py, L + t});
     caja(*pPisoAula_, {-xe, -0.2f, -t}, {-xi, py, L + t});
     caja(*pPisoAula_, {xi, -0.2f, -t}, {xe, py, L + t});
     caja(*pTecho_, {-xe, H, -t}, {xe, H + 0.2f, L + t});
+
+    const float m = 16.f;
+    caja(*pPisoExterior_, {-xe - m, -0.08f, -t - m}, {xe + m, 0.0f, -t - 0.02f});
+    caja(*pPisoExterior_, {-xe - m, -0.08f, -t}, {-xe - 0.02f, 0.0f, L + t});
+    caja(*pPisoExterior_, {xe + 0.02f, -0.08f, -t}, {xe + m, 0.0f, L + t});
+    caja(*pPisoExterior_, {-xe - m, -0.08f, L + t + 0.02f}, {xe + m, 0.0f, L + t + m});
 
     // Muros del pasillo, con un hueco por cada aula
     std::vector<Abertura> huecosAulas;

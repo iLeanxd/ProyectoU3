@@ -39,6 +39,7 @@ PlanoEdificio PlanoEdificio::desdeArchivo(const std::string& ruta) {
         else if (clave == "alturaVentana") p.alturaVentana = v;
         else if (clave == "pupitresFilas") p.pupitresFilas = static_cast<int>(v);
         else if (clave == "pupitresColumnas") p.pupitresColumnas = static_cast<int>(v);
+        else if (clave == "zonaSeguraDist") p.zonaSeguraDist = v;
         else std::cerr << "[PlanoEdificio] Medida desconocida: " << clave << "\n";
     }
     return p;

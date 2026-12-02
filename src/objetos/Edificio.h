@@ -114,7 +114,7 @@ private:
     std::vector<std::unique_ptr<Parte>> partes_;
     std::vector<CajaAABB> colisiones_;
 
-    Parte *pPisoPasillo_ = nullptr, *pPisoAula_ = nullptr, *pTecho_ = nullptr;
+    Parte *pPisoPasillo_ = nullptr, *pPisoAula_ = nullptr, *pPisoExterior_ = nullptr, *pTecho_ = nullptr;
     Parte *pAlta_ = nullptr, *pBaja_ = nullptr, *pFachada_ = nullptr;
     Parte *pPuerta_ = nullptr, *pMarco_ = nullptr, *pVidrio_ = nullptr;
     Parte *pPizarra_ = nullptr, *pArmario_ = nullptr, *pTacho_ = nullptr, *pBanca_ = nullptr;

@@ -30,5 +30,8 @@ class CargadorModelo {
 public:
     // Importa un archivo 3D y devuelve sus mallas listas para renderizar
     static std::vector<SubMallaCargada> cargar(const std::string& rutaArchivo);
-    static std::vector<SubMallaCargada> cargarAnimado(const std::string& rutaArchivo, Animador& animadorOut);
+    // aabbMin/aabbMax (opcional) reciben la caja del bind pose, para escalar el GLB a metros.
+    static std::vector<SubMallaCargada> cargarAnimado(const std::string& rutaArchivo, Animador& animadorOut,
+                                                       glm::vec3* aabbMin = nullptr,
+                                                       glm::vec3* aabbMax = nullptr);
 };
