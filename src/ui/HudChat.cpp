@@ -52,9 +52,6 @@ void HudChat::dibujar(TextoPantalla& texto, int anchoVentana, int altoVentana) c
         std::string linea = "> " + entrada_ + "_";
         if (linea.size() > 90) linea = linea.substr(linea.size() - 90);
         texto.dibujar(linea, margen, yEntrada, 0.95f, glm::vec3(1.f, 0.95f, 0.55f));
-    } else {
-        texto.dibujar("Enter: escribir en el chat", margen, yEntrada, 0.62f,
-                      glm::vec3(0.75f, 0.82f, 0.88f));
     }
 
     float y = yEntrada - texto.altoLinea() * 1.6f;

@@ -4,6 +4,12 @@
 #include <string>
 #include <vector>
 
+struct LuzPuntual {
+    glm::vec3 posicion{0.0f};
+    glm::vec3 color{1.0f};
+    float radio = 8.0f;
+};
+
 class Shader {
 public:
     Shader(const std::string& rutaVert, const std::string& rutaFrag);
@@ -17,6 +23,8 @@ public:
     void setFloat(const std::string& n, float v) const;
     void setVec3(const std::string& n, const glm::vec3& v) const;
     void setMat4(const std::string& n, const glm::mat4& m) const;
+    void setVec3Array(const std::string& n, const std::vector<glm::vec3>& vecs) const;
+    void setFloatArray(const std::string& n, const std::vector<float>& vals) const;
     void setMat4Array(const std::string& n, const std::vector<glm::mat4>& mats) const;
 
 private:

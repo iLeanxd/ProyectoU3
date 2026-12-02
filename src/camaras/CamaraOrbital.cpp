@@ -5,7 +5,7 @@
 CamaraOrbital::CamaraOrbital() { recalcular(); }
 
 void CamaraOrbital::acercar(float delta) {
-    distancia_ = std::clamp(distancia_ - delta, 6.0f, 90.0f);
+    distancia_ = std::clamp(distancia_ - delta, minDistancia_, maxDistancia_);
     recalcular();
 }
 
@@ -47,7 +47,7 @@ void CamaraOrbital::actualizar(GLFWwindow* w, double dt) {
                         glfwGetKey(w, GLFW_KEY_DOWN) == GLFW_PRESS ||
                         glfwGetKey(w, GLFW_KEY_Q) == GLFW_PRESS ||
                         glfwGetKey(w, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS;
-    if (!manual) yaw_ += 10.0f * static_cast<float>(dt);
+    if (autoRotar_ && !manual) yaw_ += 10.0f * static_cast<float>(dt);
 
     const float paso = 55.0f * static_cast<float>(dt);
     if (glfwGetKey(w, GLFW_KEY_A) == GLFW_PRESS || glfwGetKey(w, GLFW_KEY_LEFT) == GLFW_PRESS)
@@ -62,6 +62,6 @@ void CamaraOrbital::actualizar(GLFWwindow* w, double dt) {
     if (glfwGetKey(w, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS) distancia_ -= 8.0f * static_cast<float>(dt);
 
     pitch_ = std::clamp(pitch_, 8.0f, 80.0f);
-    distancia_ = std::clamp(distancia_, 6.0f, 90.0f);
+    distancia_ = std::clamp(distancia_, minDistancia_, maxDistancia_);
     recalcular();
 }

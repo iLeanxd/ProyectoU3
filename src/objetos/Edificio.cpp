@@ -106,6 +106,12 @@ void Edificio::crearPartes() {
     pPisoAula_ = nuevaParte("piso_aula", "Texturas/pisos/piso_aula.jpg", {0.55f, 0.55f, 0.55f}, 1.0f);
     pPisoExterior_ = nuevaParte("piso_exterior", "Texturas/pisos/exterior.jpg",
                                 {0.42f, 0.48f, 0.38f}, 2.0f);
+    pCesped_ = nuevaParte("cesped", "Texturas/pisos/cesped.jpg", {0.20f, 0.48f, 0.18f}, 2.0f);
+    pVereda_ = nuevaParte("vereda", "Texturas/pisos/vereda.jpg", {0.72f, 0.72f, 0.69f}, 1.5f);
+    pSardinel_ = nuevaParte("sardinel", "Texturas/pisos/sardinel.jpg", {0.58f, 0.58f, 0.56f}, 1.0f);
+    pPista_ = nuevaParte("pista", "Texturas/pisos/pista.jpg", {0.16f, 0.17f, 0.19f}, 2.0f);
+    pLineaPista_ = nuevaParte("linea_pista", "", {0.93f, 0.93f, 0.91f}, 1.0f);
+    pLineaAmarilla_ = nuevaParte("linea_amarilla", "", {0.92f, 0.74f, 0.16f}, 1.0f);
     pTecho_ = nuevaParte("techo", "Texturas/techos/concreto.jpg", {0.70f, 0.70f, 0.70f}, 2.0f);
     pAlta_ = nuevaParte("pared_alta", "Texturas/paredes/pared_alta.jpg", {0.92f, 0.89f, 0.78f}, 2.0f);
     pBaja_ = nuevaParte("pared_baja", "Texturas/paredes/pared_baja.jpg", {0.76f, 0.72f, 0.58f}, 2.0f);
@@ -342,11 +348,34 @@ void Edificio::construirGeometria() {
     caja(*pPisoAula_, {xi, -0.2f, -t}, {xe, py, L + t});
     caja(*pTecho_, {-xe, H, -t}, {xe, H + 0.2f, L + t});
 
-    const float m = 16.f;
-    caja(*pPisoExterior_, {-xe - m, -0.08f, -t - m}, {xe + m, 0.0f, -t - 0.02f});
-    caja(*pPisoExterior_, {-xe - m, -0.08f, -t}, {-xe - 0.02f, 0.0f, L + t});
-    caja(*pPisoExterior_, {xe + 0.02f, -0.08f, -t}, {xe + m, 0.0f, L + t});
-    caja(*pPisoExterior_, {-xe - m, -0.08f, L + t + 0.02f}, {xe + m, 0.0f, L + t + m});
+    const float m = 22.f;
+    // Vereda rodeando el pabellón y sardinel frente a la pista
+    caja(*pVereda_, {-xe - 2.8f, -0.08f, -3.65f}, {xe + 2.8f, 0.00f, -t - 0.02f});
+    caja(*pSardinel_, {-xe - 2.8f, -0.08f, -3.80f}, {xe + 2.8f, 0.02f, -3.65f});
+    caja(*pVereda_, {-xe - 2.8f, -0.08f, -3.65f}, {-xe - 0.02f, 0.00f, L + t + 2.6f});
+    caja(*pVereda_, {xe + 0.02f, -0.08f, -3.65f}, {xe + 2.8f, 0.00f, L + t + 2.6f});
+    caja(*pVereda_, {-xe - 0.02f, -0.08f, L + t + 0.02f}, {xe + 0.02f, 0.00f, L + t + 2.6f});
+
+    // Césped a los costados y detrás del pabellón
+    caja(*pCesped_, {-xe - m, -0.14f, -3.80f}, {-xe - 2.8f, -0.05f, L + t + m});
+    caja(*pCesped_, {xe + 2.8f, -0.14f, -3.80f}, {xe + m, -0.05f, L + t + m});
+    caja(*pCesped_, {-xe - 2.8f, -0.14f, L + t + 2.6f}, {xe + 2.8f, -0.05f, L + t + m});
+
+    // Pista de asfalto frente al pabellón, paso peatonal y línea central
+    caja(*pPista_, {-xe - m, -0.14f, -10.20f}, {xe + m, -0.05f, -3.80f});
+    for (int c = -2; c <= 2; ++c) {
+        const float cx = static_cast<float>(c) * 0.85f;
+        caja(*pLineaPista_, {cx - 0.22f, -0.05f, -9.60f}, {cx + 0.22f, -0.044f, -4.40f});
+    }
+    for (float x = -xe - m + 1.0f; x < xe + m - 2.0f; x += 4.2f) {
+        if (x + 2.2f > -2.6f && x < 2.6f) continue;  // deja libre el paso peatonal
+        caja(*pLineaAmarilla_, {x, -0.05f, -7.08f}, {x + 2.2f, -0.044f, -6.92f});
+    }
+
+    // Vereda opuesta y área verde frontal (zona segura)
+    caja(*pSardinel_, {-xe - m, -0.08f, -10.35f}, {xe + m, 0.02f, -10.20f});
+    caja(*pVereda_, {-xe - m, -0.08f, -12.60f}, {xe + m, 0.00f, -10.35f});
+    caja(*pCesped_, {-xe - m, -0.14f, -t - m}, {xe + m, -0.05f, -12.60f});
 
     // Muros del pasillo, con un hueco por cada aula
     std::vector<Abertura> huecosAulas;
@@ -572,7 +601,8 @@ void Edificio::cargarTexturas() {
 
 void Edificio::dibujar(const glm::mat4& vista, const glm::mat4& proyeccion,
                        const glm::vec3& posCamara, const glm::vec3& dirLuz,
-                       const glm::vec3& colorLuz) const {
+                       const glm::vec3& colorLuz, const std::vector<LuzPuntual>& luces,
+                       float intensidadAmbiente, bool mostrarTecho) const {
     glUseProgram(programa_);
     auto loc = [&](const char* n) { return glGetUniformLocation(programa_, n); };
     glUniformMatrix4fv(loc("model"), 1, GL_FALSE, glm::value_ptr(glm::mat4(1.0f)));
@@ -581,6 +611,21 @@ void Edificio::dibujar(const glm::mat4& vista, const glm::mat4& proyeccion,
     glUniform3fv(loc("camaraPos"), 1, glm::value_ptr(posCamara));
     glUniform3fv(loc("luzDir"), 1, glm::value_ptr(dirLuz));
     glUniform3fv(loc("luzColor"), 1, glm::value_ptr(colorLuz));
+    glUniform1f(loc("intensidadAmbiente"), intensidadAmbiente);
+    const int nLuces = std::min<int>(static_cast<int>(luces.size()), 8);
+    glUniform1i(loc("uNumLuces"), nLuces);
+    if (nLuces > 0) {
+        std::vector<glm::vec3> pos(nLuces), col(nLuces);
+        std::vector<float> rad(nLuces);
+        for (int i = 0; i < nLuces; ++i) {
+            pos[i] = luces[i].posicion;
+            col[i] = luces[i].color;
+            rad[i] = luces[i].radio;
+        }
+        glUniform3fv(loc("uLuzPos"), nLuces, glm::value_ptr(pos[0]));
+        glUniform3fv(loc("uLuzColor"), nLuces, glm::value_ptr(col[0]));
+        glUniform1fv(loc("uLuzRadio"), nLuces, rad.data());
+    }
     glUniform1i(loc("textura0"), 0);
     glActiveTexture(GL_TEXTURE0);
 
@@ -592,6 +637,7 @@ void Edificio::dibujar(const glm::mat4& vista, const glm::mat4& proyeccion,
         }
         for (const auto& up : partes_) {
             const Parte& p = *up;
+            if (!mostrarTecho && &p == pTecho_) continue;
             if (p.indices.empty() || (p.modo == Modo::Mezcla) != (pasada == 1)) continue;
             glUniform3fv(loc("colorBase"), 1, glm::value_ptr(p.color));
             glUniform1i(loc("usaTextura"), p.textura ? 1 : 0);

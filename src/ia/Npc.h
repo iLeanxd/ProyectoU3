@@ -8,7 +8,7 @@
 #include "../navegacion/Navegacion.h"
 #include "ClienteLLM.h"
 
-enum class EstadoNpc { Patrullando, Conversando, Evacuando, EnZonaSegura };
+enum class EstadoNpc { Patrullando, Conversando, Siguiendo, Evacuando, EnZonaSegura };
 
 // Personaje no jugable. Máquina de estados:
 //   Patrullando --(le hablan)--> Conversando --(3 s)--> Patrullando
@@ -28,8 +28,16 @@ public:
 
     // Lo que dice el jugador (texto escrito o transcrito de la voz) y desde dónde lo dice.
     void escuchar(const std::string& frase, const glm::vec3& posEmisor);
-    void iniciarEvacuacion(const std::string& destino = "zona_segura");
+    void iniciarEvacuacion(const std::string& destino = "", bool correr = true);
+    void analizarEvacuacion(bool anunciar = true);
+    void revaluarRuta();
     void terminarEmergencia();  // vuelve a patrullar desde donde está
+
+    void establecerDestinoEvacuacion(std::string destino) { destinoEvacuacion_ = std::move(destino); }
+    const std::string& destinoEvacuacion() const { return destinoEvacuacion_; }
+
+    using ObtenerObjetivo = std::function<glm::vec3()>;
+    void conectarObjetivoSeguimiento(ObtenerObjetivo f) { obtenerObjetivo_ = std::move(f); }
 
     void alResponder(AlResponder f) { alResponder_ = std::move(f); }
 
@@ -59,6 +67,8 @@ public:
 
 private:
     glm::vec3 puntoRuta(int i) const;
+    void calcularCaminoPatrulla();
+    void calcularCaminoA(const glm::vec3& objetivo);
     bool avanzar(const glm::vec3& objetivo, float vel, float dt);  // true al llegar
     void mirarA(const glm::vec3& p);
     void decir(const std::string& texto);
@@ -78,11 +88,18 @@ private:
     int idx_ = 0, sentido_ = 1;
     float pausa_ = 0.f;
     float tiempoConversacion_ = 0.f;
+    float tiempoRecalculoSeguir_ = 0.f;
+    bool evacuandoCorriendo_ = true;
+    bool bloqueadoEvacuacion_ = false;
+    std::string destinoEvacuacion_ = "zona_segura";
+    std::string destinoActivo_;
+    std::string nodoObjetivoTemporal_;
 
     std::vector<glm::vec3> camino_;
     size_t paso_ = 0;
 
     AlResponder alResponder_;
+    ObtenerObjetivo obtenerObjetivo_;
 
     // Conversación con IA
     SolicitarIA solicitarIA_;

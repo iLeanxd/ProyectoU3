@@ -37,5 +37,5 @@ private:
     std::string entrada_;
     std::string estado_;
     glm::vec3 colorEstado_{1.f, 0.35f, 0.25f};
-    std::string ayuda_ = "Enter: chat   1 libre   2 personaje   3 orbital   E sismo   F incendio   R calma";
+    std::string ayuda_;
 };

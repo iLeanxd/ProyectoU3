@@ -65,6 +65,22 @@ bool Animador::cargarDesdeEscena(const aiScene* escena,
             const auto& pk = ch->mPositionKeys[k];
             canal.posiciones.push_back({pk.mTime, {pk.mValue.x, pk.mValue.y, pk.mValue.z}});
         }
+        // Si la animación trae desplazamiento de raíz (root motion) en Hips, se deja en el sitio.
+        if (canal.nombre.find("Hips") != std::string::npos && canal.posiciones.size() >= 2) {
+            const double t0 = canal.posiciones.front().tiempo;
+            const double span = canal.posiciones.back().tiempo - t0;
+            const glm::vec3 p0 = canal.posiciones.front().valor;
+            const glm::vec3 delta = canal.posiciones.back().valor - p0;
+            if (span > 1e-6) {
+                for (int axis = 0; axis < 3; ++axis) {
+                    if (std::abs(delta[axis]) <= 0.5f) continue;
+                    for (auto& clave : canal.posiciones) {
+                        const float frac = static_cast<float>((clave.tiempo - t0) / span);
+                        clave.valor[axis] -= delta[axis] * frac;
+                    }
+                }
+            }
+        }
         for (unsigned k = 0; k < ch->mNumRotationKeys; ++k) {
             const auto& rk = ch->mRotationKeys[k];
             canal.rotaciones.push_back({rk.mTime, glm::normalize(glm::quat(rk.mValue.w, rk.mValue.x, rk.mValue.y, rk.mValue.z))});

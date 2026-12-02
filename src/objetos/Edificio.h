@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "PlanoEdificio.h"
+#include "../render/Shader.h"
 
 struct CajaAABB {
     glm::vec3 min;
@@ -34,7 +35,9 @@ public:
 
     // dirLuz = hacia dónde apunta la luz (la luz viaja en esa dirección).
     void dibujar(const glm::mat4& vista, const glm::mat4& proyeccion, const glm::vec3& posCamara,
-                 const glm::vec3& dirLuz, const glm::vec3& colorLuz) const;
+                 const glm::vec3& dirLuz, const glm::vec3& colorLuz,
+                 const std::vector<LuzPuntual>& luces = {}, float intensidadAmbiente = 1.0f,
+                 bool mostrarTecho = true) const;
 
     const PlanoEdificio& plano() const { return plano_; }
     // Cajas de muros y mobiliario, para colisiones y para la estructura espacial.
@@ -115,6 +118,8 @@ private:
     std::vector<CajaAABB> colisiones_;
 
     Parte *pPisoPasillo_ = nullptr, *pPisoAula_ = nullptr, *pPisoExterior_ = nullptr, *pTecho_ = nullptr;
+    Parte *pCesped_ = nullptr, *pVereda_ = nullptr, *pSardinel_ = nullptr;
+    Parte *pPista_ = nullptr, *pLineaPista_ = nullptr, *pLineaAmarilla_ = nullptr;
     Parte *pAlta_ = nullptr, *pBaja_ = nullptr, *pFachada_ = nullptr;
     Parte *pPuerta_ = nullptr, *pMarco_ = nullptr, *pVidrio_ = nullptr;
     Parte *pPizarra_ = nullptr, *pArmario_ = nullptr, *pTacho_ = nullptr, *pBanca_ = nullptr;

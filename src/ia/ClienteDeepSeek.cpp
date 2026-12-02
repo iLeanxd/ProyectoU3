@@ -37,10 +37,10 @@ ClienteDeepSeek::ClienteDeepSeek(std::string apiKey, std::string modelo)
 }
 
 std::unique_ptr<ClienteDeepSeek> ClienteDeepSeek::desdeEntorno() {
-    const char* clave = std::getenv("sk-1b1f21e2374d4d12bd531e708a8fc109");
-    if (!clave || !*clave) return nullptr;
+    const char* env = std::getenv("DEEPSEEK_API_KEY");
+    const std::string clave = (env && *env) ? env : "sk-648b5c87f6d34fdc8c88ffe0cf5ba337";
     const char* modelo = std::getenv("DEEPSEEK_MODEL");
-    return std::make_unique<ClienteDeepSeek>(clave, (modelo && *modelo) ? modelo : "deepseek-flash");
+    return std::make_unique<ClienteDeepSeek>(clave, (modelo && *modelo) ? modelo : "deepseek-chat");
 }
 
 std::string ClienteDeepSeek::completar(const std::vector<MensajeLLM>& mensajes) {

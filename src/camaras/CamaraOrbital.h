@@ -8,8 +8,11 @@ public:
     CamaraOrbital();
     void actualizar(GLFWwindow* ventana, double dt) override;
 
-    void setObjetivo(const glm::vec3& o) { objetivo_ = o; }
-    void setDistancia(float d) { distancia_ = d; }
+    void setObjetivo(const glm::vec3& o) { objetivo_ = o; recalcular(); }
+    void setDistancia(float d) { distancia_ = d; recalcular(); }
+    void setLimitesDistancia(float minD, float maxD) { minDistancia_ = minD; maxDistancia_ = maxD; }
+    void setAutoRotar(bool activo) { autoRotar_ = activo; }
+    void setAngulos(float yawGrados, float pitchGrados) { yaw_ = yawGrados; pitch_ = pitchGrados; recalcular(); }
     void acercar(float delta);
 
 private:
@@ -19,6 +22,9 @@ private:
     float yaw_ = 35.0f;
     float pitch_ = 32.0f;
     float distancia_ = 28.0f;
+    float minDistancia_ = 6.0f;
+    float maxDistancia_ = 90.0f;
+    bool autoRotar_ = true;
     float sensibilidad_ = 0.15f;
     bool arrastrando_ = false;
     double ultimoX_ = 0.0;

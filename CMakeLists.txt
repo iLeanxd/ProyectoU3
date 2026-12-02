@@ -37,6 +37,7 @@ add_executable(gemelo
     src/ui/TextoPantalla.cpp
     src/ui/HudChat.cpp
     src/audio/CapturaMicro.cpp
+    src/voz/ReconocedorVoz.cpp
 )
 
 target_include_directories(gemelo PRIVATE src ${FREETYPE_INCLUDE_DIRS} ${ALSA_INCLUDE_DIRS})
@@ -56,14 +57,24 @@ else()
     set(CMD_OBJETOS ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/Objetos/movibles")
 endif()
 
+if(EXISTS "${CMAKE_SOURCE_DIR}/src/Texturas")
+    set(CMD_SRC_TEXTURAS ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/src/Texturas" "${CMAKE_BINARY_DIR}/src/Texturas")
+else()
+    set(CMD_SRC_TEXTURAS ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/src/Texturas/personajes")
+endif()
+
 add_custom_target(recursos ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_SOURCE_DIR}/Shaders" "${CMAKE_BINARY_DIR}/Shaders"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_SOURCE_DIR}/Texturas" "${CMAKE_BINARY_DIR}/Texturas"
+    COMMAND ${CMD_SRC_TEXTURAS}
     COMMAND ${CMD_OBJETOS}
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_SOURCE_DIR}/config" "${CMAKE_BINARY_DIR}/config"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/Audio" "${CMAKE_BINARY_DIR}/Audio"
     COMMENT "Copiando recursos a la carpeta de compilación..."
 )
 add_dependencies(gemelo recursos)

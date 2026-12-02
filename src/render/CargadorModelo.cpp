@@ -77,6 +77,7 @@ MaterialCargado procesarMaterial(const aiScene* escena, unsigned indice,
 }
 
 std::shared_ptr<Malla> procesarMalla(aiMesh* mesh, const glm::mat4& transformacion,
+                                     const std::string& nombreNodo, bool esAnimado,
                                      std::unordered_map<std::string, InfoHueso>& mapaHuesos,
                                      int& contadorHuesos,
                                      glm::vec3& minBounds, glm::vec3& maxBounds) {
@@ -85,8 +86,10 @@ std::shared_ptr<Malla> procesarMalla(aiMesh* mesh, const glm::mat4& transformaci
     vertices.reserve(mesh->mNumVertices);
 
     const bool tieneHuesos = mesh->HasBones();
+    const bool vincularANodo = !tieneHuesos && esAnimado && !nombreNodo.empty();
+    const bool usarTransformLocal = tieneHuesos || vincularANodo;
     glm::mat3 matrizNormal(1.0f);
-    if (!tieneHuesos) {
+    if (!usarTransformLocal) {
         matrizNormal = glm::transpose(glm::inverse(glm::mat3(transformacion)));
     }
 
@@ -94,15 +97,16 @@ std::shared_ptr<Malla> procesarMalla(aiMesh* mesh, const glm::mat4& transformaci
         Vertice v{};
 
         glm::vec4 posLocal(mesh->mVertices[i].x, mesh->mVertices[i].y, mesh->mVertices[i].z, 1.0f);
-        v.posicion = tieneHuesos ? glm::vec3(posLocal) : glm::vec3(transformacion * posLocal);
+        glm::vec3 posBounds = tieneHuesos ? glm::vec3(posLocal) : glm::vec3(transformacion * posLocal);
+        v.posicion = usarTransformLocal ? glm::vec3(posLocal) : posBounds;
 
-        minBounds = glm::min(minBounds, v.posicion);
-        maxBounds = glm::max(maxBounds, v.posicion);
+        minBounds = glm::min(minBounds, posBounds);
+        maxBounds = glm::max(maxBounds, posBounds);
 
         if (mesh->HasNormals()) {
             glm::vec3 normLocal(mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z);
-            v.normal = tieneHuesos ? glm::normalize(normLocal)
-                                   : glm::normalize(matrizNormal * normLocal);
+            v.normal = usarTransformLocal ? glm::normalize(normLocal)
+                                          : glm::normalize(matrizNormal * normLocal);
         } else {
             v.normal = glm::vec3(0.0f, 1.0f, 0.0f);
         }
@@ -114,6 +118,25 @@ std::shared_ptr<Malla> procesarMalla(aiMesh* mesh, const glm::mat4& transformaci
         }
 
         vertices.push_back(v);
+    }
+
+    if (vincularANodo) {
+        int idHueso = -1;
+        auto it = mapaHuesos.find(nombreNodo);
+        if (it == mapaHuesos.end()) {
+            if (contadorHuesos < MAX_HUESOS_SHADER) {
+                idHueso = contadorHuesos++;
+                mapaHuesos[nombreNodo] = {idHueso, glm::mat4(1.0f)};
+            }
+        } else {
+            idHueso = it->second.id;
+        }
+        if (idHueso >= 0) {
+            for (Vertice& vert : vertices) {
+                vert.huesosIds[0] = idHueso;
+                vert.pesos[0] = 1.0f;
+            }
+        }
     }
 
     // Extraer huesos y pesos de influencia por vértice
@@ -190,8 +213,8 @@ void procesarNodo(aiNode* nodo, const aiScene* escena, const glm::mat4& transfor
         aiMesh* mesh = escena->mMeshes[nodo->mMeshes[i]];
         std::string nombreMalla = mesh->mName.length > 0 ? mesh->mName.C_Str() : nodo->mName.C_Str();
         salida.push_back({nombreMalla,
-                          procesarMalla(mesh, transformActual, huesosVacios, contadorVacio,
-                                        minIgnorado, maxIgnorado),
+                          procesarMalla(mesh, transformActual, nodo->mName.C_Str(), false,
+                                        huesosVacios, contadorVacio, minIgnorado, maxIgnorado),
                           procesarMaterial(escena, mesh->mMaterialIndex, carpeta, cache)});
     }
 
@@ -258,14 +281,15 @@ std::vector<SubMallaCargada> CargadorModelo::cargarAnimado(const std::string& ru
     int contadorHuesos = 0;
     glm::vec3 minBounds(1e9f), maxBounds(-1e9f);
 
+    const bool esAnimado = escena->mNumAnimations > 0;
     auto recorrer = [&](auto& self, aiNode* nodo, const glm::mat4& transformPadre) -> void {
         glm::mat4 transformActual = transformPadre * convertirMatriz(nodo->mTransformation);
         for (unsigned i = 0; i < nodo->mNumMeshes; ++i) {
             aiMesh* mesh = escena->mMeshes[nodo->mMeshes[i]];
             std::string nombreMalla = mesh->mName.length > 0 ? mesh->mName.C_Str() : nodo->mName.C_Str();
             resultado.push_back({nombreMalla,
-                                 procesarMalla(mesh, transformActual, mapaHuesos, contadorHuesos,
-                                               minBounds, maxBounds),
+                                 procesarMalla(mesh, transformActual, nodo->mName.C_Str(), esAnimado,
+                                               mapaHuesos, contadorHuesos, minBounds, maxBounds),
                                  procesarMaterial(escena, mesh->mMaterialIndex, carpeta, cache)});
         }
         for (unsigned i = 0; i < nodo->mNumChildren; ++i) {

@@ -23,13 +23,17 @@ void main() {
 
     if (uAnimado) {
         mat4 transformHueso = mat4(0.0);
+        float pesoTotal = 0.0;
         for (int i = 0; i < 4; i++) {
             if (aHuesosIds[i] >= 0) {
                 transformHueso += uHuesos[aHuesosIds[i]] * aPesos[i];
+                pesoTotal += aPesos[i];
             }
         }
-        posLocal = transformHueso * posLocal;
-        normLocal = mat3(transformHueso) * normLocal;
+        if (pesoTotal > 0.0) {
+            posLocal = transformHueso * posLocal;
+            normLocal = mat3(transformHueso) * normLocal;
+        }
     }
 
     vec4 pMundo = uModelo * posLocal;
