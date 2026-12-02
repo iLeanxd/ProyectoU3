@@ -1,188 +1,132 @@
 #include "PlanoEdificio.h"
 
-#include <algorithm>
-#include <cmath>
 #include <fstream>
+#include <iostream>
 #include <sstream>
-#include <stdexcept>
 
-namespace {
-
-struct P3 { float x, y, z; };
-using Grupo = std::vector<VerticeEdificio>;
-
-// Cuadrilatero a-b-c-d en sentido antihorario visto desde la normal.
-void cuad(Grupo& g, P3 a, P3 b, P3 c, P3 d, P3 n, float u0, float u1, float v0, float v1) {
-    auto vert = [&](P3 p, float u, float v) {
-        g.push_back({p.x, p.y, p.z, n.x, n.y, n.z, u, v});
-    };
-    vert(a, u0, v0); vert(b, u1, v0); vert(c, u1, v1);
-    vert(a, u0, v0); vert(c, u1, v1); vert(d, u0, v1);
-}
-
-}  // namespace
-
-void PlanoEdificio::cargar(const std::string& ruta) {
-    std::ifstream archivo(ruta);
-    if (!archivo) throw std::runtime_error("No se pudo abrir " + ruta);
-
-    paredes_.clear(); losas_.clear(); modoCara_.clear();
+PlanoEdificio PlanoEdificio::desdeArchivo(const std::string& ruta) {
+    PlanoEdificio p;
+    std::ifstream f(ruta);
+    if (!f) {
+        std::cerr << "[PlanoEdificio] No se pudo abrir " << ruta
+                  << ", se usan las medidas provisionales\n";
+        return p;
+    }
     std::string linea;
-    int numero = 0;
-    while (std::getline(archivo, linea)) {
-        ++numero;
-        linea = linea.substr(0, linea.find('#'));
-        std::istringstream in(linea);
-        std::string clave;
-        if (!(in >> clave)) continue;
-        bool ok = true;
+    while (std::getline(f, linea)) {
+        std::istringstream ss(linea);
+        std::string tipo, clave;
+        float v = 0.f;
+        if (!(ss >> tipo) || tipo != "medida") continue;
+        if (!(ss >> clave >> v)) continue;
 
-        if (clave == "escala")           ok = bool(in >> escala_);
-        else if (clave == "centro")      ok = bool(in >> cx_ >> cy_);
-        else if (clave == "altura")      ok = bool(in >> altura_);
-        else if (clave == "puerta_alto") ok = bool(in >> puertaAlto_);
-        else if (clave == "modo")        ok = bool(in >> modo_);
-        else if (clave == "textura") {            // textura M38_S estirar
-            std::string cara, modo;
-            ok = bool(in >> cara >> modo);
-            if (ok) modoCara_[cara] = modo;
-        } else if (clave == "losa") {
-            // "losa 0.2" = grosor; "losa 2 x1 y1 x2 y2" = rectangulo
-            std::vector<float> n;
-            for (float f; in >> f;) n.push_back(f);
-            if (n.size() == 1) losa_ = n[0];
-            else if (n.size() == 5) losas_.push_back({int(n[0]), n[1], n[2], n[3], n[4]});
-            else ok = false;
-        } else if (clave == "pared") {
-            Pared p;
-            ok = bool(in >> p.piso >> p.id >> p.x1 >> p.y1 >> p.x2 >> p.y2 >> p.grosor);
-            ok = ok && (p.x1 == p.x2) != (p.y1 == p.y2);
-            if (p.x1 > p.x2) std::swap(p.x1, p.x2);
-            if (p.y1 > p.y2) std::swap(p.y1, p.y2);
-            std::string extra;
-            while (ok && in >> extra) {
-                Puerta d{};
-                ok = extra == "puerta" && bool(in >> d.desde >> d.hasta) && d.desde < d.hasta;
-                if (ok) p.puertas.push_back(d);
-            }
-            std::sort(p.puertas.begin(), p.puertas.end(),
-                      [](const Puerta& a, const Puerta& b) { return a.desde < b.desde; });
-            if (ok) paredes_.push_back(p);
-        } else {
-            ok = false;
-        }
-
-        if (!ok) throw std::runtime_error(ruta + ": linea " + std::to_string(numero) + " no valida");
+        if (clave == "anchoPasillo") p.anchoPasillo = v;
+        else if (clave == "aulasPorLado") p.aulasPorLado = static_cast<int>(v);
+        else if (clave == "largoAula") p.largoAula = v;
+        else if (clave == "profundidadAula") p.profundidadAula = v;
+        else if (clave == "altoPiso") p.altoPiso = v;
+        else if (clave == "grosorMuro") p.grosorMuro = v;
+        else if (clave == "alturaZocalo") p.alturaZocalo = v;
+        else if (clave == "anchoPuerta") p.anchoPuerta = v;
+        else if (clave == "altoPuerta") p.altoPuerta = v;
+        else if (clave == "anchoPuertaPrincipal") p.anchoPuertaPrincipal = v;
+        else if (clave == "altoPuertaPrincipal") p.altoPuertaPrincipal = v;
+        else if (clave == "salidaEmergencia") p.salidaEmergencia = static_cast<int>(v);
+        else if (clave == "anchoSalidaEmergencia") p.anchoSalidaEmergencia = v;
+        else if (clave == "ventanasPorAula") p.ventanasPorAula = static_cast<int>(v);
+        else if (clave == "anchoVentana") p.anchoVentana = v;
+        else if (clave == "alturaAntepecho") p.alturaAntepecho = v;
+        else if (clave == "alturaVentana") p.alturaVentana = v;
+        else if (clave == "pupitresFilas") p.pupitresFilas = static_cast<int>(v);
+        else if (clave == "pupitresColumnas") p.pupitresColumnas = static_cast<int>(v);
+        else std::cerr << "[PlanoEdificio] Medida desconocida: " << clave << "\n";
     }
+    return p;
 }
 
-// Evita huecos en las esquinas y caras superpuestas (z-fighting):
-// en una esquina la pared horizontal se alarga y la vertical se recorta;
-// en una union en T la pared que llega se recorta contra la que pasa.
-float PlanoEdificio::ajusteExtremo(const Pared& p, bool inicio) const {
-    const bool h = p.horizontal();
-    const float px = inicio ? p.x1 : p.x2, py = inicio ? p.y1 : p.y2;
-    bool continua = false, antes = false, despues = false;
-    float grosorPerp = 0;
+std::vector<Ambiente> PlanoEdificio::ambientes() const {
+    const float hw = anchoPasillo * 0.5f, t = grosorMuro;
+    const float xi = hw + t, xo = xi + profundidadAula;
+    const float L = largoPasillo();
 
-    for (const Pared& q : paredes_) {
-        if (&q == &p || q.piso != p.piso) continue;
-        const bool toca = px >= q.x1 && px <= q.x2 && py >= q.y1 && py <= q.y2;
-        if (!toca) continue;
-        if (q.horizontal() == h) {
-            const float lejos = h ? (inicio ? q.x1 : q.x2) : (inicio ? q.y1 : q.y2);
-            const float aqui = h ? px : py;
-            if (inicio ? lejos < aqui : lejos > aqui) continua = true;
-        } else {
-            grosorPerp = std::max(grosorPerp, q.grosor);
-            if (h) { antes |= q.y1 < py; despues |= q.y2 > py; }
-            else   { antes |= q.x1 < px; despues |= q.x2 > px; }
-        }
+    std::vector<Ambiente> r;
+    r.push_back({"pasillo", {-hw, 0.f}, {hw, L}});
+    for (int i = 0; i < aulasPorLado; ++i) {
+        const float z0 = zFrenteAula(i), z1 = zFondoAula(i);
+        r.push_back({"aula_O" + std::to_string(i + 1), {-xo, z0}, {-xi, z1}});
+        r.push_back({"aula_E" + std::to_string(i + 1), {xi, z0}, {xo, z1}});
     }
-    if (grosorPerp == 0) return 0;
-    const bool perpPasa = antes && despues;
-    const float medio = grosorPerp / 2;
-    if (h) return continua ? 0 : (perpPasa ? -medio : medio);
-    return (continua && !perpPasa) ? 0 : -medio;
+    return r;
 }
 
-std::map<std::string, std::vector<VerticeEdificio>> PlanoEdificio::generar() const {
-    std::map<std::string, Grupo> grupos;
+std::vector<Conexion> PlanoEdificio::conexiones() const {
+    const float hw = anchoPasillo * 0.5f, t = grosorMuro;
+    const float L = largoPasillo();
 
-    for (const Pared& p : paredes_) {
-        const bool h = p.horizontal();
-        const float centro = h ? cx_ : cy_;
-        // "s" es la coordenada a lo largo de la pared y "t" la transversal (metros).
-        const float ajIni = ajusteExtremo(p, true), ajFin = ajusteExtremo(p, false);
-        const float ini = ((h ? p.x1 : p.y1) - centro) * escala_ - ajIni;
-        const float fin = ((h ? p.x2 : p.y2) - centro) * escala_ + ajFin;
-        const float eje = ((h ? p.y1 : p.x1) - (h ? cy_ : cx_)) * escala_;
-        const float t0 = eje - p.grosor / 2, t1 = eje + p.grosor / 2;
-        const float base = alturaBase(p.piso), techo = base + altura_;
-
-        auto punto = [&](float s, float y, float t) { return h ? P3{s, y, t} : P3{t, y, s}; };
-
-        // Caja de la pared entre s=a..b y y=y0..y1
-        auto tramo = [&](float a, float b, float y0, float y1) {
-            if (b - a < 1e-4f || y1 - y0 < 1e-4f) return;
-            for (int lado = 0; lado < 2; ++lado) {     // 0: norte/oeste, 1: sur/este
-                const std::string cara = p.id + (h ? (lado ? "_S" : "_N") : (lado ? "_E" : "_O"));
-                const auto it = modoCara_.find(cara);
-                const std::string& modo = it != modoCara_.end() ? it->second : modo_;
-                const float ancho = modo == "estirar" ? fin - ini : altura_;
-                const float t = lado ? t1 : t0;
-                const float signo = lado ? 1.0f : -1.0f;
-                const P3 n = h ? P3{0, 0, signo} : P3{signo, 0, 0};
-                // Izquierda y derecha segun quien mira la cara (la foto no sale en espejo).
-                const bool creceDerecha = h ? lado == 1 : lado == 0;
-                const float izq = creceDerecha ? a : b, der = creceDerecha ? b : a;
-                const float origen = creceDerecha ? ini : fin;
-                cuad(grupos[cara],
-                     punto(izq, y0, t), punto(der, y0, t), punto(der, y1, t), punto(izq, y1, t), n,
-                     std::fabs(izq - origen) / ancho, std::fabs(der - origen) / ancho,
-                     (y0 - base) / altura_, (y1 - base) / altura_);
-            }
-            Grupo& c = grupos["canto"];
-            // Tapas de los extremos. El orden depende del eje para que miren hacia fuera.
-            const P3 menos = h ? P3{-1, 0, 0} : P3{0, 0, -1};
-            const P3 mas = h ? P3{1, 0, 0} : P3{0, 0, 1};
-            const float ta = h ? t0 : t1, tb = h ? t1 : t0;
-            // Un extremo recortado queda pegado a otra pared: su tapa no se dibuja.
-            if (!(a == ini && ajIni < 0))
-                cuad(c, punto(a, y0, ta), punto(a, y0, tb), punto(a, y1, tb), punto(a, y1, ta), menos, 0, 1, 0, 1);
-            if (!(b == fin && ajFin < 0))
-                cuad(c, punto(b, y0, tb), punto(b, y0, ta), punto(b, y1, ta), punto(b, y1, tb), mas, 0, 1, 0, 1);
-            // Cara superior
-            cuad(c, punto(a, y1, tb), punto(b, y1, tb), punto(b, y1, ta), punto(a, y1, ta), {0, 1, 0}, 0, 1, 0, 1);
-            // Cara inferior (solo se ve en los dinteles)
-            if (y0 > base)
-                cuad(c, punto(a, y0, ta), punto(b, y0, ta), punto(b, y0, tb), punto(a, y0, tb), {0, -1, 0}, 0, 1, 0, 1);
-        };
-
-        float cursor = ini;
-        for (const Puerta& d : p.puertas) {
-            const float a = std::max((d.desde - centro) * escala_, cursor);
-            const float b = std::min((d.hasta - centro) * escala_, fin);
-            if (b <= a) continue;
-            tramo(cursor, a, base, techo);
-            tramo(a, b, base + puertaAlto_, techo);   // dintel
-            cursor = b;
-        }
-        tramo(cursor, fin, base, techo);
+    std::vector<Conexion> r;
+    r.push_back({"puerta_principal", "exterior", "pasillo",
+                 {0.f, 0.f, -t * 0.5f}, anchoPuertaPrincipal, true});
+    if (salidaEmergencia)
+        r.push_back({"salida_emergencia", "pasillo", "exterior",
+                     {0.f, 0.f, L + t * 0.5f}, anchoSalidaEmergencia, true});
+    for (int i = 0; i < aulasPorLado; ++i) {
+        const float zc = centroPuertaAula(i);
+        r.push_back({"puerta_aula_O" + std::to_string(i + 1), "pasillo",
+                     "aula_O" + std::to_string(i + 1),
+                     {-(hw + t * 0.5f), 0.f, zc}, anchoPuerta, false});
+        r.push_back({"puerta_aula_E" + std::to_string(i + 1), "pasillo",
+                     "aula_E" + std::to_string(i + 1),
+                     {(hw + t * 0.5f), 0.f, zc}, anchoPuerta, false});
     }
+    return r;
+}
 
-    for (const Losa& l : losas_) {
-        const float x0 = (l.x1 - cx_) * escala_, x1 = (l.x2 - cx_) * escala_;
-        const float z0 = (l.y1 - cy_) * escala_, z1 = (l.y2 - cy_) * escala_;
-        const float y = alturaBase(l.piso);
-        // Cara de arriba: textura de 1 x 1 m
-        cuad(grupos["piso"], {x0, y, z1}, {x1, y, z1}, {x1, y, z0}, {x0, y, z0}, {0, 1, 0},
-             x0, x1, -z1, -z0);
-        if (l.piso > 1) {   // techo del piso de abajo
-            const float yb = y - losa_;
-            cuad(grupos["canto"], {x0, yb, z0}, {x1, yb, z0}, {x1, yb, z1}, {x0, yb, z1}, {0, -1, 0},
-                 0, 1, 0, 1);
-        }
-    }
-    return grupos;
+std::vector<Senal> PlanoEdificio::senales() const {
+    const float hw = anchoPasillo * 0.5f, t = grosorMuro;
+    const float L = largoPasillo();
+    const float d = 0.02f;  // separación del muro para evitar z-fighting
+    const float ySalida = altoPuertaPrincipal + 0.25f;
+    const float zA = centroPuertaAula(0) + anchoPuerta * 0.5f + 0.25f;
+    const float zMural = largoAula;        // entre la 1.ª y la 2.ª puerta
+    const float zMural2 = largoAula * 2.f; // entre la 2.ª y la 3.ª puerta
+
+    const glm::vec3 verde(0.10f, 0.60f, 0.25f);
+    const glm::vec3 azul(0.10f, 0.20f, 0.60f);
+    const glm::vec3 rojo(0.75f, 0.10f, 0.10f);
+    const glm::vec3 naranja(0.90f, 0.55f, 0.10f);
+    const glm::vec3 blanco(0.95f);
+    const glm::vec3 vino(0.50f, 0.08f, 0.10f);
+    const glm::vec3 negro(0.08f, 0.09f, 0.14f);
+
+    std::vector<Senal> r;
+    r.push_back({"senal_salida_principal", "Texturas/senaleticas/salida.png", verde,
+                 {0.f, ySalida, d}, {0, 0, 1}, 0.45f, 0.22f});
+    if (salidaEmergencia)
+        r.push_back({"senal_salida_posterior", "Texturas/senaleticas/salida.png", verde,
+                     {0.f, altoPuerta + 0.25f, L - d}, {0, 0, -1}, 0.45f, 0.22f});
+    r.push_back({"senal_salida_flecha", "Texturas/senaleticas/salida_flecha.png", verde,
+                 {-hw + d, 2.6f, L - 3.0f}, {1, 0, 0}, 0.40f, 0.20f});
+    r.push_back({"senal_aforo_O1", "Texturas/senaleticas/aforo.png", azul,
+                 {-hw + d, 1.5f, zA}, {1, 0, 0}, 0.30f, 0.20f});
+    r.push_back({"senal_aforo_E1", "Texturas/senaleticas/aforo.png", azul,
+                 {hw - d, 1.5f, zA}, {-1, 0, 0}, 0.30f, 0.20f});
+    r.push_back({"senal_extintor", "Texturas/senaleticas/extintor.png", rojo,
+                 {hw - d, 1.4f, 6.5f}, {-1, 0, 0}, 0.25f, 0.40f});
+    r.push_back({"senal_luz_emergencia", "Texturas/senaleticas/luz_emergencia.png", verde,
+                 {-hw + d, 2.7f, 12.0f}, {1, 0, 0}, 0.30f, 0.20f});
+    r.push_back({"senal_leyenda", "Texturas/senaleticas/leyenda.png", blanco,
+                 {-hw + d, 1.5f, 2.0f}, {1, 0, 0}, 0.60f, 0.90f});
+    r.push_back({"senal_zona_segura", "Texturas/senaleticas/zona_segura.png", naranja,
+                 {2.6f, 2.0f, -t - d}, {0, 0, -1}, 0.50f, 0.50f});
+
+    // Fotos de los murales, placas y plano del pabellón (opacas)
+    r.push_back({"mural_informatica", "Texturas/murales/mural_informatica.jpg", vino,
+                 {-hw + d, 1.6f, zMural}, {1, 0, 0}, 1.50f, 0.68f, false});
+    r.push_back({"placas_promociones", "Texturas/murales/placas_promociones.jpg", negro,
+                 {hw - d, 1.6f, zMural}, {-1, 0, 0}, 1.40f, 0.63f, false});
+    r.push_back({"mural_escuela", "Texturas/murales/mural_escuela.jpg", vino,
+                 {hw - d, 1.6f, zMural2}, {-1, 0, 0}, 1.60f, 0.72f, false});
+    r.push_back({"plano_pabellon", "Texturas/murales/plano_pabellon.jpg", blanco,
+                 {-hw + d, 1.6f, zMural2}, {1, 0, 0}, 0.90f, 0.40f, false});
+    return r;
 }

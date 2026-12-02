@@ -1,131 +1,52 @@
-# Edificio: coordenadas en PIXELES de la foto del plano (1354 x 575).
-# x crece al este, y crece al sur. Medidas PROVISIONALES: ajustar "escala" tras medir en campo.
-escala 0.04          # metros por pixel
-centro 658 270       # pixel que queda en el origen del mundo
-altura 3.0           # altura libre de cada piso (m)
-losa 0.2             # grosor de la losa entre pisos (m)
-puerta_alto 2.1      # (m)
-modo repetir         # repetir = la foto cuadrada cubre 3x3 m y se repite; estirar = una foto por cara
+# Edificio de un piso - config/escenarios/edificio.txt
+# Medidas PROVISIONALES en metros. Reemplazar con las medidas de campo (y anotarlas en Docs/).
+#   medida <clave> <valor>
+# Texturas: una línea por parte. Rutas relativas a la raíz del proyecto.
+#   textura <parte> <archivo> [metros_por_repeticion] [opaco|recorte|mezcla]
+# metros_por_repeticion = cuántos metros reales cubre UNA copia de la imagen.
+# Si el archivo no existe, la parte se dibuja con su color base.
 
-# losa <piso> x1 y1 x2 y2
-losa 1    4  67 1247 473
-losa 1 1247 229 1313 440
-losa 2    4  67 1247 473
-losa 2 1247 229 1313 440
+medida anchoPasillo 2.6
+medida aulasPorLado 3
+medida largoAula 8.0
+medida profundidadAula 6.5
+medida altoPiso 3.0
+medida grosorMuro 0.2
+medida alturaZocalo 1.2
+medida anchoPuerta 0.9
+medida altoPuerta 2.1
+medida anchoPuertaPrincipal 2.0
+medida altoPuertaPrincipal 2.4
+medida terrazaAncho 6.0
+medida terrazaFondo 5.0
+medida alturaParapeto 0.9
+medida anchoPorton 1.2
 
-# pared <piso> <id> x1 y1 x2 y2 <grosor_m> [puerta <desde> <hasta>]...
-# Solo paredes horizontales o verticales. La puerta se da en la coordenada que varia.
+# --- Pisos y techo ---
+textura piso_interior   Texturas/pisos/terrazo.jpg           1.0
+textura piso_terraza    Texturas/pisos/terrazo_terraza.jpg   1.0
+textura techo           Texturas/techos/concreto.jpg         2.0
 
-# ---------- Piso 1: vacio, solo el contorno (borra estas lineas si no lo quieres) ----------
-pared 1 P101    4  67 1238  67 0.25
-pared 1 P102 1238  67 1238 229 0.25
-pared 1 P103 1238 229 1313 229 0.25
-pared 1 P104 1313 229 1313 440 0.25
-pared 1 P105 1247 440 1313 440 0.25
-pared 1 P106 1247 440 1247 473 0.25
-pared 1 P107    4 473 1247 473 0.25
-pared 1 P108    4  67    4 473 0.25
+# --- Paredes ---
+textura pared_alta      Texturas/paredes/pared_alta.jpg      2.0
+textura pared_baja      Texturas/paredes/pared_baja.jpg      2.0
+textura fachada         Texturas/paredes/fachada.jpg         2.0
+textura parapeto        Texturas/paredes/parapeto.jpg        2.0
 
-# ---------- Piso 2: contorno ----------
-pared 2 M01     4  67  300  67 0.25
-pared 2 M02   300  67  523  67 0.25
-pared 2 M03   523  67  738  67 0.25
-pared 2 M04   738  67  883  67 0.25
-pared 2 M05   883  67 1025  67 0.25
-pared 2 M06  1025  67 1097  67 0.25
-pared 2 M07  1097  67 1170  67 0.25
-pared 2 M08  1170  67 1238  67 0.25
-pared 2 M09  1238  67 1238 229 0.25
-pared 2 M10  1238 229 1313 229 0.25
-pared 2 M11  1313 229 1313 440 0.25
-pared 2 M12  1247 440 1313 440 0.25
-pared 2 M13  1247 440 1247 473 0.25
-pared 2 M14  1097 473 1247 473 0.25
-pared 2 M15   956 473 1027 473 0.25
-pared 2 M16  1027 473 1097 473 0.25
-pared 2 M17   737 473  956 473 0.25
-pared 2 M18   670 473  737 473 0.25
-pared 2 M19   595 473  670 473 0.25
-pared 2 M20   519 473  595 473 0.25
-pared 2 M21   445 473  519 473 0.25
-pared 2 M22   300 473  445 473 0.25
-pared 2 M23     4 473  300 473 0.25
-pared 2 M24     4  67    4 473 0.25
+# --- Puertas, vidrio y metal ---
+textura puerta_madera   Texturas/puertas/madera.jpg          1.0
+textura marco_aluminio  Texturas/metales/aluminio.jpg        0.5
+textura vidrio          Texturas/vidrio/vidrio.png           1.0 mezcla
+textura baranda_metal   Texturas/metales/baranda.jpg         0.5
+textura porton          Texturas/metales/porton.png          2.0 recorte
 
-# ---------- Ducto de la zona abierta (oeste) ----------
-pared 2 M25    99 178  151 178 0.25
-pared 2 M26    99 227  151 227 0.25
-pared 2 M27    99 178   99 227 0.25
-pared 2 M28   151 178  151 227 0.25
-
-# ---------- Limite zona abierta / ambientes ----------
-pared 2 M29   300  67  300 229 0.20
-pared 2 M30   300 229  300 308 0.20
-pared 2 M31   300 308  300 473 0.20
-
-# ---------- Aulas y laboratorio norte ----------
-pared 2 M32   523  67  523 229 0.15
-pared 2 M33   738  67  738 229 0.15
-pared 2 M34   883  67  883 229 0.15
-pared 2 M35  1025  67 1025 229 0.15
-
-# ---------- Pared norte del pasillo ----------
-pared 2 M36   300 229  375 229 0.15
-pared 2 M37   375 229  523 229 0.15 puerta 483 515
-pared 2 M38   523 229  738 229 0.15 puerta 669 696
-pared 2 M39   738 229  883 229 0.15 puerta 852 879
-pared 2 M40   883 229 1025 229 0.15 puerta 997 1023
-pared 2 M41  1025 229 1097 229 0.15
-pared 2 M42  1097 229 1145 229 0.15
-pared 2 M43  1145 229 1170 229 0.15 puerta 1149 1167
-pared 2 M44  1170 229 1238 229 0.15
-
-# ---------- Oficinas del noreste ----------
-pared 2 M45  1097  67 1097 166 0.15
-pared 2 M46  1025 166 1097 166 0.15 puerta 1078 1094
-pared 2 M47  1097 166 1170 166 0.15 puerta 1100 1116
-pared 2 M48  1170  67 1170 166 0.15
-pared 2 M49  1170 166 1170 229 0.15 puerta 171 187
-pared 2 M50  1043 187 1097 187 0.15
-pared 2 M51  1043 187 1043 229 0.15
-pared 2 M52  1097 187 1097 229 0.15
-pared 2 M53  1097 187 1130 187 0.15
-pared 2 M54  1145 187 1145 229 0.15 puerta 192 208
-
-# ---------- Oficina pequena junto al pasillo (oeste) ----------
-pared 2 M55   375 229  375 308 0.15 puerta 288 305
-
-# ---------- Pared sur del pasillo ----------
-pared 2 M56   300 308  375 308 0.15
-pared 2 M57   375 308  423 308 0.15
-pared 2 M58   423 308  445 308 0.15 puerta 425 442
-pared 2 M59   445 308  519 308 0.15 puerta 498 515
-pared 2 M60   519 308  546 308 0.15 puerta 525 542
-pared 2 M61   546 308  648 308 0.15 puerta 597 614
-pared 2 M62   648 308  670 308 0.15 puerta 650 668
-pared 2 M63   670 308  737 308 0.15 puerta 673 690
-pared 2 M64   737 308  956 308 0.15 puerta 742 759
-pared 2 M65   956 308 1027 308 0.15 puerta 1007 1024
-pared 2 M66  1027 308 1097 308 0.15 puerta 1078 1095
-pared 2 M67  1097 308 1247 308 0.15 puerta 1102 1119
-
-# ---------- Ambientes del sur ----------
-pared 2 M68   375 308  375 389 0.15
-pared 2 M69   423 308  423 389 0.15
-pared 2 M70   375 389  423 389 0.15
-pared 2 M71   445 308  445 473 0.15
-pared 2 M72   519 308  519 473 0.15
-pared 2 M73   546 308  546 387 0.15
-pared 2 M74   648 308  648 387 0.15
-pared 2 M75   546 387  595 387 0.15
-pared 2 M76   595 387  648 387 0.15
-pared 2 M77   595 387  595 473 0.15
-pared 2 M78   670 308  670 473 0.15
-pared 2 M79   737 308  737 473 0.15
-pared 2 M80   956 308  956 473 0.15
-pared 2 M81  1027 308 1027 395 0.15
-pared 2 M82  1027 395 1097 395 0.15 puerta 1058 1074
-pared 2 M83  1027 395 1027 473 0.15
-pared 2 M84  1097 308 1097 395 0.15
-pared 2 M85  1097 395 1097 473 0.15
-pared 2 M86  1247 308 1247 440 0.15
+# --- Señales de emergencia (se estiran al tamaño del cartel; 1 imagen por cartel) ---
+textura senal_salida_principal  Texturas/senaleticas/salida.png          1.0 recorte
+textura senal_salida_posterior  Texturas/senaleticas/salida.png          1.0 recorte
+textura senal_salida_flecha     Texturas/senaleticas/salida_flecha.png   1.0 recorte
+textura senal_aforo_O1          Texturas/senaleticas/aforo.png           1.0 recorte
+textura senal_aforo_E1          Texturas/senaleticas/aforo.png           1.0 recorte
+textura senal_extintor          Texturas/senaleticas/extintor.png        1.0 recorte
+textura senal_luz_emergencia    Texturas/senaleticas/luz_emergencia.png  1.0 recorte
+textura senal_leyenda           Texturas/senaleticas/leyenda.png         1.0 recorte
+textura senal_zona_segura       Texturas/senaleticas/zona_segura.png     1.0 recorte

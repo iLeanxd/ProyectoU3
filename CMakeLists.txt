@@ -14,6 +14,7 @@ add_executable(gemelo
     src/render/Shader.cpp
     src/render/Malla.cpp
     src/render/CargadorModelo.cpp
+    src/render/Textura.cpp
     src/camaras/Camara.cpp
     src/camaras/CamaraLibre.cpp
     src/objetos/Suelo.cpp
@@ -37,3 +38,5 @@ add_custom_target(recursos ALL
         "${CMAKE_SOURCE_DIR}/config" "${CMAKE_BINARY_DIR}/config"
     COMMENT "Copiando recursos a la carpeta de compilación..."
 )
+
+add_dependencies(gemelo recursos)
