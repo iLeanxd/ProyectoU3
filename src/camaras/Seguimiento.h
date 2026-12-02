@@ -19,8 +19,10 @@ struct Personaje {
     }
 
     glm::mat4 modelo() const {
+        constexpr float ESCALA_MODELO = 100.0f; // escala ~0.0161 u a ~1.61 m
         glm::mat4 M = glm::translate(glm::mat4(1.0f), posicion);
-        return glm::rotate(M, giro, glm::vec3(0.0f, 1.0f, 0.0f));
+        M = glm::rotate(M, giro, glm::vec3(0.0f, 1.0f, 0.0f));
+        return glm::scale(M, glm::vec3(ESCALA_MODELO));
     }
 };
 

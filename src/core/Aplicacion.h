@@ -10,6 +10,7 @@
     #include "../objetos/Edificio.h"
     #include "camaras/Seguimiento.h"
     #include "render/CargadorModelo.h"
+    #include "animacion/Animador.h"
 
 // en private:
 
@@ -34,10 +35,13 @@ private:
     std::unique_ptr<Camara> camara_;
     std::unique_ptr<Suelo>  suelo_;
     std::unique_ptr<Edificio> edificio_;
+    std::unique_ptr<Shader> shaderSkinning_;
+    Animador animadorChica_;
 
     std::vector<SubMallaCargada> modeloChica_;
     Personaje chica_;
     int camaraActiva_ = 1;   // 1 = libre, 2 = chica
 
     static constexpr double SIM_DT = 1.0 / 60.0;
+    
 };

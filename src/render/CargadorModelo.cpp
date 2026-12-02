@@ -1,4 +1,6 @@
 #include "CargadorModelo.h"
+#include "animacion/Animador.h"
+#include <algorithm>
 #include <iostream>
 #include <map>
 #include <assimp/Importer.hpp>
@@ -74,22 +76,33 @@ MaterialCargado procesarMaterial(const aiScene* escena, unsigned indice,
     return mat;
 }
 
-std::shared_ptr<Malla> procesarMalla(aiMesh* mesh, const glm::mat4& transformacion) {
+std::shared_ptr<Malla> procesarMalla(aiMesh* mesh, const glm::mat4& transformacion,
+                                     std::unordered_map<std::string, InfoHueso>& mapaHuesos,
+                                     int& contadorHuesos,
+                                     glm::vec3& minBounds, glm::vec3& maxBounds) {
     std::vector<Vertice> vertices;
     std::vector<unsigned> indices;
     vertices.reserve(mesh->mNumVertices);
 
-    glm::mat3 matrizNormal = glm::transpose(glm::inverse(glm::mat3(transformacion)));
+    const bool tieneHuesos = mesh->HasBones();
+    glm::mat3 matrizNormal(1.0f);
+    if (!tieneHuesos) {
+        matrizNormal = glm::transpose(glm::inverse(glm::mat3(transformacion)));
+    }
 
     for (unsigned i = 0; i < mesh->mNumVertices; ++i) {
         Vertice v{};
 
         glm::vec4 posLocal(mesh->mVertices[i].x, mesh->mVertices[i].y, mesh->mVertices[i].z, 1.0f);
-        v.posicion = glm::vec3(transformacion * posLocal);
+        v.posicion = tieneHuesos ? glm::vec3(posLocal) : glm::vec3(transformacion * posLocal);
+
+        minBounds = glm::min(minBounds, v.posicion);
+        maxBounds = glm::max(maxBounds, v.posicion);
 
         if (mesh->HasNormals()) {
             glm::vec3 normLocal(mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z);
-            v.normal = glm::normalize(matrizNormal * normLocal);
+            v.normal = tieneHuesos ? glm::normalize(normLocal)
+                                   : glm::normalize(matrizNormal * normLocal);
         } else {
             v.normal = glm::vec3(0.0f, 1.0f, 0.0f);
         }
@@ -101,6 +114,57 @@ std::shared_ptr<Malla> procesarMalla(aiMesh* mesh, const glm::mat4& transformaci
         }
 
         vertices.push_back(v);
+    }
+
+    // Extraer huesos y pesos de influencia por vértice
+    for (unsigned b = 0; b < mesh->mNumBones; ++b) {
+        const aiBone* hueso = mesh->mBones[b];
+        std::string nombreHueso = hueso->mName.C_Str();
+
+        int idHueso = -1;
+        auto it = mapaHuesos.find(nombreHueso);
+        if (it == mapaHuesos.end()) {
+            if (contadorHuesos < MAX_HUESOS_SHADER) {
+                idHueso = contadorHuesos++;
+                mapaHuesos[nombreHueso] = {idHueso, convertirMatriz(hueso->mOffsetMatrix)};
+            }
+        } else {
+            idHueso = it->second.id;
+        }
+
+        if (idHueso < 0) continue;
+
+        for (unsigned w = 0; w < hueso->mNumWeights; ++w) {
+            unsigned idVertice = hueso->mWeights[w].mVertexId;
+            float peso = hueso->mWeights[w].mWeight;
+            if (idVertice >= vertices.size() || peso <= 0.0f) continue;
+
+            Vertice& vert = vertices[idVertice];
+            for (int slot = 0; slot < MAX_HUESOS_INFLUENCIA; ++slot) {
+                if (vert.huesosIds[slot] < 0) {
+                    vert.huesosIds[slot] = idHueso;
+                    vert.pesos[slot] = peso;
+                    break;
+                }
+            }
+        }
+    }
+
+    // Normalizar pesos para evitar encogimientos o estiramientos por imprecisión numérica
+    for (Vertice& vert : vertices) {
+        float suma = 0.0f;
+        for (int slot = 0; slot < MAX_HUESOS_INFLUENCIA; ++slot) {
+            if (vert.huesosIds[slot] >= 0) {
+                suma += vert.pesos[slot];
+            }
+        }
+        if (suma > 1e-6f) {
+            for (int slot = 0; slot < MAX_HUESOS_INFLUENCIA; ++slot) {
+                if (vert.huesosIds[slot] >= 0) {
+                    vert.pesos[slot] /= suma;
+                }
+            }
+        }
     }
 
     for (unsigned i = 0; i < mesh->mNumFaces; ++i) {
@@ -118,11 +182,16 @@ void procesarNodo(aiNode* nodo, const aiScene* escena, const glm::mat4& transfor
                   const std::string& carpeta, CacheTexturas& cache,
                   std::vector<SubMallaCargada>& salida) {
     glm::mat4 transformActual = transformPadre * convertirMatriz(nodo->mTransformation);
+    std::unordered_map<std::string, InfoHueso> huesosVacios;
+    int contadorVacio = 0;
+    glm::vec3 minIgnorado(1e9f), maxIgnorado(-1e9f);
 
     for (unsigned i = 0; i < nodo->mNumMeshes; ++i) {
         aiMesh* mesh = escena->mMeshes[nodo->mMeshes[i]];
         std::string nombreMalla = mesh->mName.length > 0 ? mesh->mName.C_Str() : nodo->mName.C_Str();
-        salida.push_back({nombreMalla, procesarMalla(mesh, transformActual),
+        salida.push_back({nombreMalla,
+                          procesarMalla(mesh, transformActual, huesosVacios, contadorVacio,
+                                        minIgnorado, maxIgnorado),
                           procesarMaterial(escena, mesh->mMaterialIndex, carpeta, cache)});
     }
 
@@ -158,5 +227,55 @@ std::vector<SubMallaCargada> CargadorModelo::cargar(const std::string& rutaArchi
     procesarNodo(escena->mRootNode, escena, glm::mat4(1.0f), carpeta, cache, resultado);
     std::cout << "[Assimp] Modelo cargado: " << rutaArchivo
               << " (" << resultado.size() << " submallas)\n";
+    return resultado;
+}
+
+std::vector<SubMallaCargada> CargadorModelo::cargarAnimado(const std::string& rutaArchivo,
+                                                             Animador& animadorOut) {
+    std::vector<SubMallaCargada> resultado;
+    Assimp::Importer importer;
+
+    unsigned flags = aiProcess_Triangulate |
+                     aiProcess_GenSmoothNormals |
+                     aiProcess_FlipUVs |
+                     aiProcess_JoinIdenticalVertices |
+                     aiProcess_LimitBoneWeights;
+
+    const aiScene* escena = importer.ReadFile(rutaArchivo, flags);
+    if (!escena || (escena->mFlags & AI_SCENE_FLAGS_INCOMPLETE) || !escena->mRootNode) {
+        std::cerr << "[Assimp] Error al cargar modelo animado '" << rutaArchivo << "': "
+                  << importer.GetErrorString() << '\n';
+        return resultado;
+    }
+
+    const auto barra = rutaArchivo.find_last_of('/');
+    const std::string carpeta =
+        barra == std::string::npos ? "" : rutaArchivo.substr(0, barra + 1);
+    CacheTexturas cache;
+    std::unordered_map<std::string, InfoHueso> mapaHuesos;
+    int contadorHuesos = 0;
+    glm::vec3 minBounds(1e9f), maxBounds(-1e9f);
+
+    auto recorrer = [&](auto& self, aiNode* nodo, const glm::mat4& transformPadre) -> void {
+        glm::mat4 transformActual = transformPadre * convertirMatriz(nodo->mTransformation);
+        for (unsigned i = 0; i < nodo->mNumMeshes; ++i) {
+            aiMesh* mesh = escena->mMeshes[nodo->mMeshes[i]];
+            std::string nombreMalla = mesh->mName.length > 0 ? mesh->mName.C_Str() : nodo->mName.C_Str();
+            resultado.push_back({nombreMalla,
+                                 procesarMalla(mesh, transformActual, mapaHuesos, contadorHuesos,
+                                               minBounds, maxBounds),
+                                 procesarMaterial(escena, mesh->mMaterialIndex, carpeta, cache)});
+        }
+        for (unsigned i = 0; i < nodo->mNumChildren; ++i) {
+            self(self, nodo->mChildren[i], transformActual);
+        }
+    };
+
+    recorrer(recorrer, escena->mRootNode, glm::mat4(1.0f));
+    animadorOut.cargarDesdeEscena(escena, mapaHuesos, contadorHuesos);
+    std::cout << "[Assimp] Modelo animado cargado: " << rutaArchivo
+              << " (" << resultado.size() << " submallas, " << contadorHuesos << " huesos)"
+              << " | min=(" << minBounds.x << ", " << minBounds.y << ", " << minBounds.z << ")"
+              << " max=(" << maxBounds.x << ", " << maxBounds.y << ", " << maxBounds.z << ")\n";
     return resultado;
 }

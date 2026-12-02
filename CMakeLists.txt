@@ -21,6 +21,8 @@ add_executable(gemelo
     src/objetos/ObjetoMovible.cpp
     src/objetos/PlanoEdificio.cpp
     src/objetos/Edificio.cpp
+    src/animacion/Animador.cpp
+    
 )
 
 target_include_directories(gemelo PRIVATE src)

@@ -41,6 +41,11 @@ Shader::~Shader() { if (id_) glDeleteProgram(id_); }
 
 GLint Shader::ubicacion(const std::string& n) const { return glGetUniformLocation(id_, n.c_str()); }
 void Shader::setInt(const std::string& n, int v) const { glUniform1i(ubicacion(n), v); }
-void Shader::setBool(const std::string& n, bool v) const { glUniform1i(ubicacion(n), v); }
+void Shader::setBool(const std::string& n, bool v) const { glUniform1i(ubicacion(n), v ? 1 : 0); }
+void Shader::setFloat(const std::string& n, float v) const { glUniform1f(ubicacion(n), v); }
 void Shader::setVec3(const std::string& n, const glm::vec3& v) const { glUniform3fv(ubicacion(n), 1, glm::value_ptr(v)); }
 void Shader::setMat4(const std::string& n, const glm::mat4& m) const { glUniformMatrix4fv(ubicacion(n), 1, GL_FALSE, glm::value_ptr(m)); }
+void Shader::setMat4Array(const std::string& n, const std::vector<glm::mat4>& mats) const {
+    if (mats.empty()) return;
+    glUniformMatrix4fv(ubicacion(n), static_cast<GLsizei>(mats.size()), GL_FALSE, glm::value_ptr(mats[0]));
+}

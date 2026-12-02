@@ -2,6 +2,7 @@
 #include "camaras/CamaraLibre.h"
 #include <stdexcept>
 #include <iostream>
+#include <glm/gtc/type_ptr.hpp>
 
 static void alRedimensionar(GLFWwindow*, int w, int h) { glViewport(0, 0, w, h); }
 
@@ -16,6 +17,7 @@ Aplicacion::~Aplicacion() {
     edificio_.reset();
     suelo_.reset();
     shader_.reset();
+    shaderSkinning_.reset();
     camara_.reset();
     modeloChica_.clear();
     if (ventana_) glfwDestroyWindow(ventana_);
@@ -55,7 +57,8 @@ void Aplicacion::crearEscena() {
     camara_   = std::make_unique<CamaraLibre>();       // cámara inicial
     suelo_    = std::make_unique<Suelo>(60.0f, 60.0f); // 60 x 60 m: el edificio mide unos 52 m de largo
     edificio_ = std::make_unique<Edificio>();
-    modeloChica_ = CargadorModelo::cargar("Objetos/movibles/chica.glb");
+    shaderSkinning_ = std::make_unique<Shader>("Shaders/skinning/skinning.vert", "Shaders/skinning/skinning.frag");
+    modeloChica_    = CargadorModelo::cargarAnimado("Objetos/movibles/chica.glb", animadorChica_);
 
     chica_.posicion = glm::vec3(0.0f, 0.0f, 8.0f);
     chica_.giro     = 3.14159265f;   // mira a -Z
@@ -93,8 +96,18 @@ void Aplicacion::ejecutar() {
 }
 
 void Aplicacion::actualizarSimulacion(double dt) {
-    if (camaraActiva_ == 2)
+    if (camaraActiva_ == 2) {
         chica_.actualizar(ventana_, static_cast<float>(dt));
+        bool moviendose = (glfwGetKey(ventana_, GLFW_KEY_W) == GLFW_PRESS) ||
+                          (glfwGetKey(ventana_, GLFW_KEY_S) == GLFW_PRESS);
+        if (moviendose && animadorChica_.tieneAnimacion()) {
+            animadorChica_.actualizar(dt);
+        } else {
+            animadorChica_.reiniciar();
+        }
+    } else {
+        animadorChica_.reiniciar();
+    }
     suelo_->actualizar(dt);
 }
 
@@ -118,28 +131,46 @@ void Aplicacion::dibujar(double /*alpha*/) {
     const glm::vec3 dirLuz     = glm::normalize(glm::vec3(-0.4f, -1.0f, -0.3f));
     const glm::vec3 colorLuz(1.0f);
 
-    shader_->usar();
-    shader_->setMat4("uVista", vista);
-    shader_->setMat4("uProyeccion", proyeccion);
-    shader_->setVec3("uPosCamara", posCamara);  
-    shader_->setVec3("uDirLuz", dirLuz);
-    shader_->setVec3("uColorLuz", colorLuz);
-    suelo_->dibujar(*shader_);
-    
-    shader_->setMat4("uModelo", chica_.modelo());
-    shader_->setBool("uCuadricula", false);
-    shader_->setInt("uTextura", 0);
-    glActiveTexture(GL_TEXTURE0);
-
-    for (const SubMallaCargada& parte : modeloChica_) {
-        const auto& textura = parte.material.textura;
-        shader_->setBool("uUsaTextura", textura != nullptr);
-        shader_->setVec3("uColor", parte.material.color);
-        glBindTexture(GL_TEXTURE_2D, textura ? textura->id : 0);
-        parte.malla->dibujar();
+    if (shader_) {
+        shader_->usar();
+        shader_->setMat4("uVista", vista);
+        shader_->setMat4("uProyeccion", proyeccion);
+        shader_->setVec3("uPosCamara", posCamara);
+        shader_->setVec3("uDirLuz", dirLuz);
+        shader_->setVec3("uColorLuz", colorLuz);
+        suelo_->dibujar(*shader_);
+        shader_->setBool("uUsaTextura", false);
     }
-    shader_->setBool("uUsaTextura", false);
+
+    if (shaderSkinning_) {
+        shaderSkinning_->usar();
+        shaderSkinning_->setMat4("uVista", vista);
+        shaderSkinning_->setMat4("uProyeccion", proyeccion);
+        shaderSkinning_->setVec3("uPosCamara", posCamara);
+        shaderSkinning_->setVec3("uDirLuz", dirLuz);
+        shaderSkinning_->setVec3("uColorLuz", colorLuz);
+        shaderSkinning_->setFloat("uAmbienteExtra", 0.0f);
+        shaderSkinning_->setMat4("uModelo", chica_.modelo());
+        shaderSkinning_->setBool("uCuadricula", false);
+        shaderSkinning_->setInt("uTextura", 0);
+
+        bool animada = animadorChica_.tieneAnimacion();
+        shaderSkinning_->setBool("uAnimado", animada);
+        if (animada) {
+            shaderSkinning_->setMat4Array("uHuesos", animadorChica_.matricesHuesos());
+        }
+
+        glActiveTexture(GL_TEXTURE0);
+        for (const SubMallaCargada& parte : modeloChica_) {
+            const auto& textura = parte.material.textura;
+            shaderSkinning_->setBool("uUsaTextura", textura != nullptr);
+            shaderSkinning_->setVec3("uColor", parte.material.color);
+            glBindTexture(GL_TEXTURE_2D, textura ? textura->id : 0);
+            parte.malla->dibujar();
+        }
+        shaderSkinning_->setBool("uUsaTextura", false);
+    }
 
     // El edificio activa su propio programa, por eso va después del suelo
-    edificio_->dibujar(vista, proyeccion, posCamara, dirLuz, colorLuz);       
+    edificio_->dibujar(vista, proyeccion, posCamara, dirLuz, colorLuz);
 }

@@ -4,6 +4,8 @@
 #include <vector>
 #include "render/Malla.h"
 
+class Animador;
+
 // Textura de OpenGL que se libera sola
 struct Textura {
     GLuint id = 0;
@@ -28,4 +30,5 @@ class CargadorModelo {
 public:
     // Importa un archivo 3D y devuelve sus mallas listas para renderizar
     static std::vector<SubMallaCargada> cargar(const std::string& rutaArchivo);
+    static std::vector<SubMallaCargada> cargarAnimado(const std::string& rutaArchivo, Animador& animadorOut);
 };
