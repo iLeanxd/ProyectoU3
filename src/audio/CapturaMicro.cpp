@@ -1,3 +1,19 @@
+#ifdef _WIN32
+#include "CapturaMicro.h"
+
+CapturaMicro::CapturaMicro() = default;
+CapturaMicro::~CapturaMicro() { detener(); }
+bool CapturaMicro::iniciar(const std::string&) {
+    disponible_ = false;
+    return false;
+}
+void CapturaMicro::detener() {
+    capturando_ = false;
+    disponible_ = false;
+}
+void CapturaMicro::bucleCaptura() {}
+
+#else
 #include "CapturaMicro.h"
 #include <alsa/asoundlib.h>
 #include <cmath>
@@ -91,3 +107,4 @@ void CapturaMicro::bucleCaptura() {
         if (callback_) callback_(buffer.data(), static_cast<size_t>(leidos));
     }
 }
+#endif
